@@ -2,7 +2,13 @@
 'use strict';
 
 const byId = id => document.getElementById(id);
-const config = tdDemoConfig;
+const config = { partner: PARTNER.trim(), appKey: APP_KEY.trim(), country: COUNTRY.trim() };
+const partnerKey = PARTNER_KEY.trim();
+const riskUrl = config.partner && partnerKey && /^[a-z0-9-]+$/i.test(config.country)
+    ? `https://${config.country}.apitd.net/device/v2?${new URLSearchParams({
+        partner_code: config.partner, partner_key: partnerKey
+    })}`
+    : '';
 const sdk = window.TDBehavior;
 const configured = Boolean(sdk && config.partner && config.appKey && config.country);
 const baseline = !configured || new URLSearchParams(location.search).get('baseline') === '1';
@@ -36,7 +42,7 @@ function showResult(title, result) {
 }
 
 async function collectRisk(title) {
-    if (!configured) return showDialog('Behavior collection', 'Set partner, appKey and country in config.js.');
+    if (!configured) return showDialog('Behavior collection', 'Set PARTNER, APP_KEY and COUNTRY in DemoConfig.js.');
     const progress = showDialog('Checking risk…', 'Collecting behavior and querying risk.', { busy: true });
     let resultTitle = title;
     let data;
@@ -46,9 +52,9 @@ async function collectRisk(title) {
         const metrics = mapPayloadFields(decryptPayload(result.payload, config.partner));
         let risk = null;
         let riskError;
-        if (config.riskUrl) {
+        if (riskUrl) {
             try {
-                const response = await fetch(config.riskUrl, {
+                const response = await fetch(riskUrl, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ behavior: result.payload,
                         ...(window.tdBlackbox ? { black_box: window.tdBlackbox } : {}) })
@@ -261,9 +267,9 @@ window.addEventListener('hashchange', () => { runningTest?.abort(); route(); });
 window.addEventListener('pagehide', stopPreview);
 if (configured) { sdk.initWithOptions(config); sdk.start(); }
 for (const element of document.querySelectorAll('[data-sdk-status]')) {
-    element.textContent = configured ? `TDBehavior SDK ${sdk.sdkVersion()}` : 'Set test credentials in config.js';
+    element.textContent = configured ? `TDBehavior SDK ${sdk.sdkVersion()}` : 'Set test credentials in DemoConfig.js';
 }
-byId('perf-mode').textContent = !configured ? 'Baseline · Set test credentials in config.js to run SDK collection'
+byId('perf-mode').textContent = !configured ? 'Baseline · Set test credentials in DemoConfig.js to run SDK collection'
     : baseline ? 'Baseline · SDK collection disabled during the test' : '';
 route();
 })();

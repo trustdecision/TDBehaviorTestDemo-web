@@ -2,6 +2,21 @@
 
 使用同一套 Web SDK 测试登录、注册、抢票、摄像头交互和采集性能。页面布局、按钮和测试顺序参考 TDBehaviorTestDemo-iOS。
 
+## Web
+
+**测试 Demo** [TDBehaviorTestDemo-web](https://github.com/trustdecision/TDBehaviorTestDemo-web)
+
+运行前参考 [Web & H5 行为采集 SDK 接入文档](https://en-doc.trustdecision.com/reference/behavior-web)，在 `TDBehaviorTestDemo-web/DemoConfig.js` 填写与 iOS Demo 同名的四个测试参数。
+
+```js
+const PARTNER = '';
+const PARTNER_KEY = '';
+const APP_KEY = '';
+const COUNTRY = '';
+```
+
+**测试机器** MacBook Pro（15 英寸，2017 年款，型号标识符 `MacBookPro14,3`），四核 Intel Core i7-7820HQ 2.90 GHz，16 GB 内存。运行 macOS Ventura 13.7.8（22H730）和 Safari 18.6（18621.3.11.19.1）。[Apple 机型识别](https://support.apple.com/en-gb/108052)
+
 ## 启动
 
 macOS Safari 可以直接打开本目录的 index.html。使用 `index.html#performance` 进入性能页，未配置 SDK 测试凭据时自动运行基线。所有按钮仍可操作，登录、注册和支付的 SDK 采集会提示配置。URL 中的 account、password 参数不会被读取。不要通过 URL 传递凭据。
@@ -15,7 +30,7 @@ python3 -m http.server 8080
 
 打开 [测试 Demo](http://localhost:8080/TDBehaviorTestDemo-web/)。入口加载父目录 dist 中的生产版 SDK 和 Demo 解密映射。推荐通过 HTTP 或 HTTPS 测试联网鉴权和风险查询，浏览器可能拒绝来自 file 页面的跨域请求。真机拍摄需要使用 HTTPS，localhost 可用于本机调试。
 
-在 config.js 设置测试环境的 partner、appKey 和 country。riskUrl 可填写授权的风险查询代理地址，代理接收包含 behavior 及可选 black_box 的 JSON，并返回风险查询结果。代理负责保管服务端凭据。只配置 SDK 时，结果窗口显示本地采集指标，risk 为 null。测试时使用虚拟账号和密码。
+DemoConfig.js 默认使用父目录 dist/demo.html 的本地测试配置。页面使用 PARTNER、APP_KEY 和 COUNTRY 初始化 SDK，并根据 COUNTRY、PARTNER 和 PARTNER_KEY 生成风险查询地址。PARTNER_KEY 为空时只显示本地采集结果。测试时使用虚拟账号和密码。生产网站的风险查询应由服务端保管和使用 PARTNER_KEY。
 
 ## 能力测试
 
