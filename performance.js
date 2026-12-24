@@ -66,7 +66,7 @@ function center(target) {
     return [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2];
 }
 
-export async function runPerformance({ sdk, partner, byId, showDialog, signal, baseline }) {
+async function runPerformance({ sdk, partner, byId, showDialog, signal, baseline, configured }) {
     const surface = byId('surface');
     const feed = byId('feed');
     const account = byId('perf-account');
@@ -190,7 +190,7 @@ export async function runPerformance({ sdk, partner, byId, showDialog, signal, b
     account.value = password.value = '';
     byId('perf-progress').value = 0;
     byId('perf-count').textContent = '0 / 11 scenarios';
-    sdk.stop();
+    sdk?.stop();
     if (!baseline) sdk.start();
     window.addEventListener('devicemotion', motion);
     orientationTarget.addEventListener(orientationEvent, orientation);
@@ -213,7 +213,7 @@ export async function runPerformance({ sdk, partner, byId, showDialog, signal, b
         frames.stop();
         window.removeEventListener('devicemotion', motion);
         orientationTarget.removeEventListener(orientationEvent, orientation);
-        if (baseline) sdk.start();
+        if (baseline && configured) sdk.start();
     }
     const ending = frames.read();
     const heapChangeBytes = ending.heapBytes === null || initial.heapBytes === null
@@ -222,7 +222,7 @@ export async function runPerformance({ sdk, partner, byId, showDialog, signal, b
     byId('memory').textContent = heapChangeBytes === null ? 'Unavailable' : (heapChangeBytes / 1048576).toFixed(2) + ' MB';
     byId('frames').textContent = ending.slowFrames + ' frames';
     byId('collect-time').textContent = baseline ? '—' : syncCollectMs.toFixed(2) + ' ms';
-    return { sdk_enabled: !baseline, sdk_version: sdk.sdkVersion(),
+    return { sdk_enabled: !baseline, sdk_version: sdk?.sdkVersion() ?? null,
         suite_wall_ms: Math.round(performance.now() - suiteStart), ...ending, heapChangeBytes,
         overall: frames.metrics(), scenarios: results, collection: collected ? {
             code: collected.code, msg: collected.msg,

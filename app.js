@@ -1,9 +1,11 @@
-import { config } from './config.js';
-import { runPerformance } from './performance.js';
+(() => {
+'use strict';
 
 const byId = id => document.getElementById(id);
+const config = tdDemoConfig;
 const sdk = window.TDBehavior;
 const configured = Boolean(sdk && config.partner && config.appKey && config.country);
+const baseline = !configured || new URLSearchParams(location.search).get('baseline') === '1';
 const modal = byId('modal');
 let cameraStream;
 let videoUrl;
@@ -12,12 +14,16 @@ let price = 102;
 let day = 0;
 let performanceResult;
 
-function showDialog(title, content, { confirm = 'Done', cancel = false } = {}) {
+function showDialog(title, content, { confirm = 'Done', cancel = false, busy = false } = {}) {
     byId('modal-title').textContent = title;
     const body = byId('modal-content');
     body.replaceChildren(typeof content === 'string' ? document.createTextNode(content) : content);
+    body.scrollTop = 0;
     byId('modal-confirm').textContent = confirm;
+    byId('modal-confirm').disabled = false;
     byId('modal-cancel').hidden = !cancel;
+    byId('modal-confirm').hidden = busy;
+    modal.oncancel = busy ? event => event.preventDefault() : null;
     modal.returnValue = '';
     modal.showModal();
     return new Promise(resolve => modal.addEventListener('close', () => resolve(modal.returnValue), { once: true }));
@@ -30,8 +36,11 @@ function showResult(title, result) {
 }
 
 async function collectRisk(title) {
+    if (!configured) return showDialog('Behavior collection', 'Set partner, appKey and country in config.js.');
+    const progress = showDialog('Checking risk…', 'Collecting behavior and querying risk.', { busy: true });
+    let resultTitle = title;
+    let data;
     try {
-        if (!configured) throw new Error('Set partner, appKey and country in config.js.');
         const result = await sdk.collect();
         if (result.code !== 0 || !result.payload) throw new Error(`Collect ${result.code}: ${result.msg}`);
         const metrics = mapPayloadFields(decryptPayload(result.payload, config.partner));
@@ -48,9 +57,16 @@ async function collectRisk(title) {
                 risk = await response.json();
             } catch (error) { riskError = error.message; }
         }
-        await showResult(title, { code: result.code, msg: result.msg, metrics, risk,
-            ...(riskError ? { riskError } : {}) });
-    } catch (error) { await showDialog('Behavior collection', error.message); }
+        data = { code: result.code, msg: result.msg, metrics, risk,
+            ...(riskError ? { riskError } : {}) };
+        if (riskError) resultTitle = 'Unable to complete risk check';
+    } catch (error) {
+        resultTitle = 'Unable to complete risk check';
+        data = { error: error.message };
+    }
+    modal.close();
+    await progress;
+    await showResult(resultTitle, data);
 }
 
 function updateDate() {
@@ -99,20 +115,51 @@ function route() {
     window.scrollTo(0, 0);
 }
 
+async function reviewPrivacyPolicy() {
+    const content = document.createElement('div');
+    content.className = 'privacy-review';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.textContent = 'Scroll to the bottom to enable Agree.';
+    const policy = document.createElement('article');
+    policy.className = 'privacy-scroll';
+    policy.tabIndex = 0;
+    policy.setAttribute('aria-label', 'Privacy policy text');
+    policy.append(byId('privacy-policy').content.cloneNode(true));
+    content.append(status, policy);
+    let drag;
+    policy.addEventListener('pointerdown', event => {
+        if (event.pointerType !== 'mouse' || event.button !== 0) return;
+        drag = { id: event.pointerId, y: event.clientY, scrollTop: policy.scrollTop };
+        policy.setPointerCapture(event.pointerId);
+        policy.classList.add('dragging');
+    });
+    policy.addEventListener('pointermove', event => {
+        if (drag?.id !== event.pointerId || !(event.buttons & 1)) return;
+        policy.scrollTop = drag.scrollTop + drag.y - event.clientY;
+    });
+    policy.addEventListener('lostpointercapture', () => {
+        drag = undefined;
+        policy.classList.remove('dragging');
+    });
+    const closed = showDialog('Privacy Policy', content, { confirm: 'Agree', cancel: true });
+    const agree = byId('modal-confirm');
+    agree.disabled = true;
+    function checkBottom() {
+        if (policy.scrollTop + policy.clientHeight < policy.scrollHeight - 8) return;
+        agree.disabled = false;
+        status.textContent = 'You reached the end of the Privacy Policy.';
+    }
+    policy.addEventListener('scroll', checkBottom, { passive: true });
+    checkBottom();
+    try { return await closed === 'confirm' && !agree.disabled; }
+    finally { policy.removeEventListener('scroll', checkBottom); }
+}
+
 for (const button of document.querySelectorAll('.privacy')) {
     button.onclick = async () => {
         const agreed = button.getAttribute('aria-pressed') === 'true';
-        const content = document.createElement('p');
-        content.textContent = 'This demo collects interaction signals when you run a test. Use test credentials.';
-        if (config.privacyUrl) {
-            const link = document.createElement('a');
-            link.href = config.privacyUrl;
-            link.target = '_blank';
-            link.rel = 'noopener';
-            link.textContent = ' Read Privacy Policy';
-            content.append(link);
-        }
-        const accepted = !agreed && await showDialog('Privacy Policy', content, { confirm: 'Agree', cancel: true }) === 'confirm';
+        const accepted = !agreed && await reviewPrivacyPolicy();
         button.setAttribute('aria-pressed', String(accepted));
         button.textContent = (accepted ? '☑' : '□') + ' I agree to the Privacy Policy';
     };
@@ -144,6 +191,10 @@ for (const button of document.querySelectorAll('[data-price]')) {
 }
 byId('refund').onclick = () => showDialog('Refund Policy', 'This test order does not generate a charge.');
 byId('order').onclick = async () => {
+    const processing = showDialog('Please wait', 'Processing your order…', { busy: true });
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    modal.close();
+    await processing;
     if (await showDialog('Order Ready', `Order amount ¥${price.toFixed(2)}`, { confirm: 'Pay Now', cancel: true }) === 'confirm') {
         await collectRisk('Payment submitted · Risk result');
     }
@@ -192,16 +243,14 @@ byId('download').onclick = () => {
 };
 let runningTest;
 byId('run').onclick = async () => {
-    if (!configured) return showDialog('Behavior collection', 'Set partner, appKey and country in config.js.');
     const button = byId('run');
     button.disabled = true;
     byId('details').disabled = true;
     byId('download').disabled = true;
     runningTest = new AbortController();
     try {
-        const baseline = new URLSearchParams(location.search).get('baseline') === '1';
         performanceResult = await runPerformance({ sdk, partner: config.partner, byId, showDialog,
-            signal: runningTest.signal, baseline });
+            signal: runningTest.signal, baseline, configured });
         byId('details').disabled = false;
         byId('download').disabled = false;
         byId('perf-status').textContent = 'Completed · View Detailed Results';
@@ -214,4 +263,7 @@ if (configured) { sdk.initWithOptions(config); sdk.start(); }
 for (const element of document.querySelectorAll('[data-sdk-status]')) {
     element.textContent = configured ? `TDBehavior SDK ${sdk.sdkVersion()}` : 'Set test credentials in config.js';
 }
+byId('perf-mode').textContent = !configured ? 'Baseline · Set test credentials in config.js to run SDK collection'
+    : baseline ? 'Baseline · SDK collection disabled during the test' : '';
 route();
+})();

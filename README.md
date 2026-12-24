@@ -4,6 +4,8 @@
 
 ## 启动
 
+macOS Safari 可以直接打开本目录的 index.html。使用 `index.html#performance` 进入性能页，未配置 SDK 测试凭据时自动运行基线。所有按钮仍可操作，登录、注册和支付的 SDK 采集会提示配置。URL 中的 account、password 参数不会被读取。不要通过 URL 传递凭据。
+
 在 TDBehavior-web 根目录执行：
 
 ```bash
@@ -11,7 +13,7 @@ npm run build
 python3 -m http.server 8080
 ```
 
-打开 [测试 Demo](http://localhost:8080/TDBehaviorTestDemo-web/)。入口加载父目录 dist 中的生产版 SDK 和 Demo 解密映射。真机拍摄需要使用 HTTPS，localhost 可用于本机调试。
+打开 [测试 Demo](http://localhost:8080/TDBehaviorTestDemo-web/)。入口加载父目录 dist 中的生产版 SDK 和 Demo 解密映射。推荐通过 HTTP 或 HTTPS 测试联网鉴权和风险查询，浏览器可能拒绝来自 file 页面的跨域请求。真机拍摄需要使用 HTTPS，localhost 可用于本机调试。
 
 在 config.js 设置测试环境的 partner、appKey 和 country。riskUrl 可填写授权的风险查询代理地址，代理接收包含 behavior 及可选 black_box 的 JSON，并返回风险查询结果。代理负责保管服务端凭据。只配置 SDK 时，结果窗口显示本地采集指标，risk 为 null。测试时使用虚拟账号和密码。
 
@@ -25,7 +27,7 @@ python3 -m http.server 8080
 | 人脸页面 | 启用摄像头后点 Confirm | 本次摄像头会话中的行为指标 |
 | 本地视频 | 在 Replay Attack Test 中选择自有测试视频 | 本地预览。视频不进入摄像头流，页面不运行活体引擎 |
 
-隐私窗口可以通过 privacyUrl 链接打开测试环境的正式政策。此 Demo 的账号注册、登录和订单均为本地测试流程，不创建真实账户或订单。
+隐私说明内嵌在 index.html 中，登录和注册共用一个滚动面板。滚动到底后可以同意。桌面可按住鼠标左键向上拖动正文，采集后比较 mouse_path_length 和 mouse_curve_length。使用真机触屏在面板内滑动时，比较 scroll_path_length 和 scroll_curve_length。面板文字是供测试使用的摘要。此 Demo 的账号注册、登录和订单均为本地测试流程，不创建真实账户或订单。抢票提交先显示 1.5 秒处理提示，再弹出支付确认，采集和风险查询则显示单独的进度窗口。
 
 ## 性能测试
 

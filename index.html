@@ -7,8 +7,9 @@
 <link rel="stylesheet" href="./style.css">
 <script src="../dist/tdbehavior.min.js" defer></script>
 <script src="../dist/demo-decrypt.js" defer></script>
-<script src="./config.js" type="module"></script>
-<script src="./app.js" type="module"></script>
+<script src="./config.js" defer></script>
+<script src="./performance.js" defer></script>
+<script src="./app.js" defer></script>
 </head>
 <body>
 <main id="app">
@@ -70,6 +71,7 @@
     <div class="row"><a class="back" href="#login">Back</a><strong>Performance</strong></div>
     <article class="card stack"><h1>Behavior Performance Lab</h1><p>Full SDK collection coverage with human-paced interactions</p>
       <strong id="perf-status" role="status">Ready to run the full behavior suite</strong>
+      <p id="perf-mode"></p>
       <progress id="perf-progress" max="11" value="0"></progress><p id="perf-count">0 / 11 scenarios</p>
       <div class="metrics"><div>Main-thread stalls<b id="cpu">—</b></div><div>JS heap change<b id="memory">—</b></div><div>Slow frames<b id="frames">—</b></div><div>Collect time<b id="collect-time">—</b></div></div>
     </article>
@@ -85,6 +87,27 @@
     </article>
   </section>
 </main>
+<template id="privacy-policy">
+  <p>This test notice summarizes topics covered by the TrustDecision Privacy Policy and explains the demo’s controls.</p>
+  <h3>1. Test credentials</h3>
+  <p>Use sample accounts and passwords created for this test. The login and registration screens simulate a user flow for measuring behavior collection.</p>
+  <h3>2. Interaction data</h3>
+  <p>During testing, the SDK can observe interactions such as taps, clicks, scrolling, input changes, focus changes and page navigation. The available interaction signals depend on the browser and device.</p>
+  <h3>3. Scroll testing</h3>
+  <p>The policy panel scrolls inside the test page. You can swipe vertically or follow a curved path to compare scroll path length and scroll curve length in the collected results.</p>
+  <h3>4. Device permissions</h3>
+  <p>Some tests involve motion sensors or the camera. Your browser controls those permissions. The camera preview ends when you leave the camera screen or confirm the test.</p>
+  <h3>5. Test results</h3>
+  <p>Results can include collection status, decoded behavior metrics and timing measurements. Use the results to confirm that the SDK receives the interaction types you intended to test.</p>
+  <h3>6. Use and sharing</h3>
+  <p>The official policy explains how TrustDecision uses and shares personal data. In this demo, configuring a risk endpoint sends the behavior payload to that endpoint.</p>
+  <h3>7. Exporting results</h3>
+  <p>Performance reports can be downloaded to your device. Review the exported information before sharing it with another person.</p>
+  <h3>8. Retention and privacy rights</h3>
+  <p>The official policy describes data safeguards, retention, privacy rights and ways to contact TrustDecision. The applicable terms depend on the service and jurisdiction.</p>
+  <h3>9. Ending a test</h3>
+  <p>You can close the demo at any time. Close this panel to return without agreeing, or select Agree after reviewing the notice to continue the test flow.</p>
+</template>
 <dialog id="modal"><h2 id="modal-title"></h2><div id="modal-content"></div><form method="dialog" class="row"><button class="outline" value="cancel" id="modal-cancel">Cancel</button><button value="confirm" id="modal-confirm">Confirm</button></form></dialog>
 </body>
 </html>
