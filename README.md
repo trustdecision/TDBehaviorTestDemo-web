@@ -1,0 +1,47 @@
+# TDBehaviorTestDemo-web
+
+使用同一套 Web SDK 测试登录、注册、抢票、摄像头交互和采集性能。页面布局、按钮和测试顺序参考 TDBehaviorTestDemo-iOS。
+
+## 启动
+
+在 TDBehavior-web 根目录执行：
+
+```bash
+npm run build
+python3 -m http.server 8080
+```
+
+打开 [测试 Demo](http://localhost:8080/TDBehaviorTestDemo-web/)。入口加载父目录 dist 中的生产版 SDK 和 Demo 解密映射。真机拍摄需要使用 HTTPS，localhost 可用于本机调试。
+
+在 config.js 设置测试环境的 partner、appKey 和 country。riskUrl 可填写授权的风险查询代理地址，代理接收包含 behavior 及可选 black_box 的 JSON，并返回风险查询结果。代理负责保管服务端凭据。只配置 SDK 时，结果窗口显示本地采集指标，risk 为 null。测试时使用虚拟账号和密码。
+
+## 能力测试
+
+| 场景 | 操作 | 检查结果 |
+|---|---|---|
+| 登录 | 输入账号、密码并同意隐私说明，再点 Log in | 采集返回码、解密后的输入和焦点指标 |
+| 注册 | 输入账号、密码及确认密码并同意隐私说明 | 参数校验、注册窗口的采集指标 |
+| 抢票 | 选择日期和席位，在 10 秒倒计时结束后提交并点 Pay Now | 触摸、点击、页面与风险查询结果 |
+| 人脸页面 | 启用摄像头后点 Confirm | 本次摄像头会话中的行为指标 |
+| 本地视频 | 在 Replay Attack Test 中选择自有测试视频 | 本地预览。视频不进入摄像头流，页面不运行活体引擎 |
+
+隐私窗口可以通过 privacyUrl 链接打开测试环境的正式政策。此 Demo 的账号注册、登录和订单均为本地测试流程，不创建真实账户或订单。
+
+## 性能测试
+
+进入 Performance Lab，点击 Run Full Performance Test，结束后在 View Detailed Results 查看分场景数据和 collect 结果。Download Detailed Results 导出 performance_result.json。
+
+从 `/TDBehaviorTestDemo-web/?baseline=1#performance` 打开同一测试，可运行暂停 SDK 采集的基线。基线使用相同的页面负载，并跳过 collect。
+
+测试按 iOS 的顺序运行 idle_and_sensors、tap、scroll_swipe、screen_edge_pan、pinch_scale、text_input、focus_switch、dialog、screen_switch、orientation_switch 和 collect。动作数和间隔由 performance.js 控制。带 simulated 的记录是页面合成负载，其 isTrusted 和输入来源可能与真机手动输入不同。验证风险标签时，请使用浏览器里的实际操作并核对风险服务返回。
+
+| 性能数据 | Web 口径 |
+|---|---|
+| 帧数和慢帧 | 使用 requestAnimationFrame。分场景和总体返回超过 24 ms、32 ms、700 ms 的帧数，以及 P50、P90、P95、P99 和最大帧间隔 |
+| 主线程卡顿时间 | 汇总慢帧间隔，作为页面响应性观测。iOS 的进程 CPU 时间没有等价浏览器接口 |
+| 内存变化 | 使用浏览器提供的 JS heap，用量不可读时显示 Unavailable |
+| Collect time | 从调用 SDK 到同步返回的耗时，等待异步结果的时间包含在该场景的 elapsedMs |
+| 传感器与方向 | 记录浏览器上报的真实事件。请在方向步骤中旋转设备两次，未收到足够事件时明确标记 |
+| 屏幕边缘手势 | 在页面内模拟触摸路径，Web SDK 无 iOS 原生屏幕边缘识别指标 |
+
+摄像头预览只调用浏览器 MediaDevices。iOS 原生人脸活体检测及其视频注入测试不适用于此 Web Demo。Web 结果与 iOS 结果应按相同场景比较，CPU、内存和原生手势字段分别按所属平台的口径解读。

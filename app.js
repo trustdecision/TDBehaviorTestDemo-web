@@ -1,0 +1,217 @@
+import { config } from './config.js';
+import { runPerformance } from './performance.js';
+
+const byId = id => document.getElementById(id);
+const sdk = window.TDBehavior;
+const configured = Boolean(sdk && config.partner && config.appKey && config.country);
+const modal = byId('modal');
+let cameraStream;
+let videoUrl;
+let orderTimer;
+let price = 102;
+let day = 0;
+let performanceResult;
+
+function showDialog(title, content, { confirm = 'Done', cancel = false } = {}) {
+    byId('modal-title').textContent = title;
+    const body = byId('modal-content');
+    body.replaceChildren(typeof content === 'string' ? document.createTextNode(content) : content);
+    byId('modal-confirm').textContent = confirm;
+    byId('modal-cancel').hidden = !cancel;
+    modal.returnValue = '';
+    modal.showModal();
+    return new Promise(resolve => modal.addEventListener('close', () => resolve(modal.returnValue), { once: true }));
+}
+
+function showResult(title, result) {
+    const contents = document.createElement('pre');
+    contents.textContent = JSON.stringify(result, null, 2);
+    return showDialog(title, contents);
+}
+
+async function collectRisk(title) {
+    try {
+        if (!configured) throw new Error('Set partner, appKey and country in config.js.');
+        const result = await sdk.collect();
+        if (result.code !== 0 || !result.payload) throw new Error(`Collect ${result.code}: ${result.msg}`);
+        const metrics = mapPayloadFields(decryptPayload(result.payload, config.partner));
+        let risk = null;
+        let riskError;
+        if (config.riskUrl) {
+            try {
+                const response = await fetch(config.riskUrl, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ behavior: result.payload,
+                        ...(window.tdBlackbox ? { black_box: window.tdBlackbox } : {}) })
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                risk = await response.json();
+            } catch (error) { riskError = error.message; }
+        }
+        await showResult(title, { code: result.code, msg: result.msg, metrics, risk,
+            ...(riskError ? { riskError } : {}) });
+    } catch (error) { await showDialog('Behavior collection', error.message); }
+}
+
+function updateDate() {
+    const date = new Date(2026, 10, 28 + day);
+    byId('ticket-date').textContent = new Intl.DateTimeFormat('en', {
+        month: 'short', day: 'numeric', weekday: 'short'
+    }).format(date);
+}
+
+function startCountdown() {
+    day = 0;
+    byId('ticket').querySelector('[data-price]').click();
+    updateDate();
+    const button = byId('order');
+    const deadline = Date.now() + 10000;
+    const update = () => {
+        const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        button.disabled = seconds > 0;
+        button.textContent = seconds ? `Tickets available in ${seconds}s` : 'Submit Order';
+        if (!seconds) clearInterval(orderTimer);
+    };
+    update();
+    orderTimer = setInterval(update, 200);
+}
+
+function stopPreview() {
+    cameraStream?.getTracks().forEach(track => track.stop());
+    cameraStream = undefined;
+    const preview = byId('preview');
+    preview.pause();
+    preview.srcObject = null;
+    preview.removeAttribute('src');
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = undefined;
+    preview.hidden = true;
+    byId('face-collect').hidden = true;
+}
+
+function route() {
+    const id = location.hash.slice(1);
+    const next = ['login', 'register', 'ticket', 'face', 'performance'].includes(id) ? id : 'login';
+    clearInterval(orderTimer);
+    if (next !== 'face') stopPreview();
+    for (const section of byId('app').children) section.hidden = section.id !== next;
+    if (next === 'ticket') startCountdown();
+    window.scrollTo(0, 0);
+}
+
+for (const button of document.querySelectorAll('.privacy')) {
+    button.onclick = async () => {
+        const agreed = button.getAttribute('aria-pressed') === 'true';
+        const content = document.createElement('p');
+        content.textContent = 'This demo collects interaction signals when you run a test. Use test credentials.';
+        if (config.privacyUrl) {
+            const link = document.createElement('a');
+            link.href = config.privacyUrl;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = ' Read Privacy Policy';
+            content.append(link);
+        }
+        const accepted = !agreed && await showDialog('Privacy Policy', content, { confirm: 'Agree', cancel: true }) === 'confirm';
+        button.setAttribute('aria-pressed', String(accepted));
+        button.textContent = (accepted ? '☑' : '□') + ' I agree to the Privacy Policy';
+    };
+}
+for (const form of document.querySelectorAll('[data-auth]')) {
+    form.onsubmit = event => {
+        event.preventDefault();
+        const fields = new FormData(form);
+        const register = form.dataset.auth === 'register';
+        let error;
+        if (!fields.get('account').trim()) error = 'Enter your account.';
+        else if (!fields.get('password')) error = 'Enter your password.';
+        else if (register && !fields.get('confirm')) error = 'Confirm your password.';
+        else if (register && fields.get('password') !== fields.get('confirm')) error = 'Passwords do not match.';
+        else if (form.querySelector('.privacy').getAttribute('aria-pressed') !== 'true') error = 'Read and agree to the Privacy Policy first.';
+        if (error) return showDialog('Notice', error);
+        return collectRisk(register ? 'Registration successful · Risk result' : 'Login successful · Risk result');
+    };
+}
+for (const button of document.querySelectorAll('[data-date]')) {
+    button.onclick = () => { day += Number(button.dataset.date); updateDate(); };
+}
+for (const button of document.querySelectorAll('[data-price]')) {
+    button.onclick = () => {
+        for (const seat of document.querySelectorAll('[data-price]')) seat.setAttribute('aria-pressed', String(seat === button));
+        price = Number(button.dataset.price);
+        byId('seat-class').textContent = 'Adult · ' + button.firstChild.textContent;
+    };
+}
+byId('refund').onclick = () => showDialog('Refund Policy', 'This test order does not generate a charge.');
+byId('order').onclick = async () => {
+    if (await showDialog('Order Ready', `Order amount ¥${price.toFixed(2)}`, { confirm: 'Pay Now', cancel: true }) === 'confirm') {
+        await collectRisk('Payment submitted · Risk result');
+    }
+};
+byId('camera').onclick = async () => {
+    stopPreview();
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        if (location.hash !== '#face') { stream.getTracks().forEach(track => track.stop()); return; }
+        cameraStream = stream;
+        byId('preview').srcObject = stream;
+        byId('preview').hidden = false;
+        byId('face-collect').hidden = false;
+        byId('camera-status').textContent = 'Camera preview ready';
+    } catch (error) { byId('camera-status').textContent = error.message; }
+};
+byId('replay').onclick = () => byId('replay-file').click();
+byId('replay-file').onchange = event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    stopPreview();
+    videoUrl = URL.createObjectURL(file);
+    const preview = byId('preview');
+    preview.src = videoUrl;
+    preview.controls = true;
+    preview.hidden = false;
+    byId('camera-status').textContent = 'Local playback · No liveness result';
+    preview.play().catch(() => {});
+    event.target.value = '';
+};
+byId('face-collect').onclick = () => { stopPreview(); return collectRisk('Camera session · Behavior risk result'); };
+
+for (let index = 1; index <= 30; index++) {
+    const row = document.createElement('div');
+    row.textContent = `Behavior activity ${String(index).padStart(2, '0')}`;
+    byId('feed').append(row);
+}
+byId('details').onclick = () => showResult('Performance Test Result', performanceResult);
+byId('download').onclick = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(performanceResult, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'performance_result.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+let runningTest;
+byId('run').onclick = async () => {
+    if (!configured) return showDialog('Behavior collection', 'Set partner, appKey and country in config.js.');
+    const button = byId('run');
+    button.disabled = true;
+    byId('details').disabled = true;
+    byId('download').disabled = true;
+    runningTest = new AbortController();
+    try {
+        const baseline = new URLSearchParams(location.search).get('baseline') === '1';
+        performanceResult = await runPerformance({ sdk, partner: config.partner, byId, showDialog,
+            signal: runningTest.signal, baseline });
+        byId('details').disabled = false;
+        byId('download').disabled = false;
+        byId('perf-status').textContent = 'Completed · View Detailed Results';
+    } catch (error) { byId('perf-status').textContent = error.message; }
+    finally { button.disabled = false; button.textContent = 'Run Again'; runningTest = null; }
+};
+window.addEventListener('hashchange', () => { runningTest?.abort(); route(); });
+window.addEventListener('pagehide', stopPreview);
+if (configured) { sdk.initWithOptions(config); sdk.start(); }
+for (const element of document.querySelectorAll('[data-sdk-status]')) {
+    element.textContent = configured ? `TDBehavior SDK ${sdk.sdkVersion()}` : 'Set test credentials in config.js';
+}
+route();

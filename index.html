@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TrustDecision Behavior Test Demo</title>
+<link rel="stylesheet" href="./style.css">
+<script src="../dist/tdbehavior.min.js" defer></script>
+<script src="../dist/demo-decrypt.js" defer></script>
+<script src="./config.js" type="module"></script>
+<script src="./app.js" type="module"></script>
+</head>
+<body>
+<main id="app">
+  <section id="login">
+    <header class="brand"><strong>TrustDecision</strong><small>BEHAVIOR RISK INTELLIGENCE</small></header>
+    <form class="card stack" data-auth="login">
+      <h1>Welcome back</h1><p>Sign in to securely continue</p>
+      <input name="account" placeholder="Account" aria-label="Account" autocomplete="username">
+      <input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password">
+      <div class="row"><button type="button" class="link privacy" aria-pressed="false">□ I agree to the Privacy Policy</button><a href="#register">Register</a></div>
+      <button>Log in</button>
+      <a class="button outline" href="#ticket">Ticket Rush Scene</a>
+      <a class="button outline" href="#face">Face Recognition Scene</a>
+      <a class="button outline" href="#performance">Performance Lab</a>
+    </form>
+    <p class="status" data-sdk-status></p>
+  </section>
+  <section id="register" hidden>
+    <a class="back" href="#login">Back to login</a><header class="brand compact"><strong>TrustDecision</strong></header>
+    <form class="card stack" data-auth="register">
+      <h1>Create account</h1><p>Register to explore behavior risk detection</p>
+      <input name="account" placeholder="Account" aria-label="Account" autocomplete="username">
+      <input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password">
+      <input name="confirm" type="password" placeholder="Confirm password" aria-label="Confirm password" autocomplete="new-password">
+      <button type="button" class="link privacy" aria-pressed="false">□ I agree to the Privacy Policy</button>
+      <button>Register</button>
+    </form>
+    <p class="status" data-sdk-status></p>
+  </section>
+  <section id="ticket" hidden>
+    <header class="ticket-bar"><a href="#login" aria-label="Back">‹</a><strong>Confirm Order</strong><button id="refund" class="link">Refund Policy</button></header>
+    <div class="ticket-body stack">
+      <div class="row"><button class="outline" data-date="-1">Previous day</button><strong id="ticket-date"></strong><button class="outline" data-date="1">Next day</button></div>
+      <article class="card stack"><p>Service: Online seat selection</p>
+        <div class="route"><div><b>08:00</b><p>Hangzhou<br>Wenzhou</p></div><div><b>G1050 ›</b><p>10h 17m</p></div><div><b>18:17</b><p>Guoyang<br>Qingdao North</p></div></div>
+        <div class="seats">
+          <button class="outline" data-price="102" aria-pressed="true">Second Class<br>¥102<br>Available</button>
+          <button class="outline" data-price="178" aria-pressed="false">First Class<br>From ¥178<br>Available</button>
+          <button class="outline" data-price="102" aria-pressed="false">Standing<br>¥102<br>Available</button>
+        </div>
+      </article>
+      <article class="card"><b>Tom Cruise</b><p id="seat-class">Adult · Second Class</p></article>
+      <p>By submitting, you agree to the Railway Passenger Transport Terms and Service Terms.</p>
+      <button id="order" disabled>Tickets available in 10s</button>
+    </div>
+  </section>
+  <section id="face" hidden>
+    <a class="back" href="#login" aria-label="Back">‹</a>
+    <div class="card stack face"><h1>Selfie Time！</h1><p>ready</p>
+      <ul><li>Keep your face within the frame</li><li>Use even lighting</li><li>Remove hats and glasses</li></ul>
+      <video id="preview" hidden muted autoplay playsinline></video>
+      <button id="camera">Start</button><button id="face-collect" class="outline" hidden>Confirm</button>
+      <button id="replay" class="outline">Replay Attack Test</button>
+      <input id="replay-file" type="file" accept="video/*" hidden>
+      <p id="camera-status" role="status">Powered by TrustDecision</p>
+    </div>
+  </section>
+  <section id="performance" hidden>
+    <div class="row"><a class="back" href="#login">Back</a><strong>Performance</strong></div>
+    <article class="card stack"><h1>Behavior Performance Lab</h1><p>Full SDK collection coverage with human-paced interactions</p>
+      <strong id="perf-status" role="status">Ready to run the full behavior suite</strong>
+      <progress id="perf-progress" max="11" value="0"></progress><p id="perf-count">0 / 11 scenarios</p>
+      <div class="metrics"><div>Main-thread stalls<b id="cpu">—</b></div><div>JS heap change<b id="memory">—</b></div><div>Slow frames<b id="frames">—</b></div><div>Collect time<b id="collect-time">—</b></div></div>
+    </article>
+    <article class="card stack"><h2>Interaction workspace</h2>
+      <input id="perf-account" placeholder="Performance account" aria-label="Performance account">
+      <input id="perf-password" type="password" placeholder="Performance password" aria-label="Performance password">
+      <button id="surface" class="outline">Touch &amp; Pinch Test Surface</button>
+      <h3>Scrollable Activity Feed</h3><div id="feed" tabindex="0"></div>
+    </article>
+    <article class="card stack"><h2>Collection coverage</h2><p>Touch · Scroll · Swipe · Screen edge · Scale · Text input · Focus · Dialog · Screen switch · Orientation · Accelerometer · Gyroscope · Anomaly · Collect</p>
+      <button id="run">Run Full Performance Test</button><button id="details" class="outline" disabled>View Detailed Results</button>
+      <button id="download" class="outline" disabled>Download Detailed Results</button>
+    </article>
+  </section>
+</main>
+<dialog id="modal"><h2 id="modal-title"></h2><div id="modal-content"></div><form method="dialog" class="row"><button class="outline" value="cancel" id="modal-cancel">Cancel</button><button value="confirm" id="modal-confirm">Confirm</button></form></dialog>
+</body>
+</html>
