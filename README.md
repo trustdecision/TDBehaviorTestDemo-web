@@ -1,64 +1,55 @@
-# TDBehaviorTestDemo-web
+# **Web**
 
-使用同一套 Web SDK 测试登录、注册、抢票、摄像头交互和采集性能。页面布局、按钮和测试顺序参考 TDBehaviorTestDemo-iOS。
+**测试demo:** https://github.com/trustdecision/TDBehaviorTestDemo-web
 
-## Web
+运行前参考 行为采集文档 https://en-doc.trustdecision.com/en/sdk/behavior-web 将 demo 中 TDBehaviorTestDemo-web/DemoConfig.js 参数修改为您自己的参数
 
-**测试 Demo** [TDBehaviorTestDemo-web](https://github.com/trustdecision/TDBehaviorTestDemo-web)
-
-运行前参考 [Web & H5 行为采集 SDK 接入文档](https://en-doc.trustdecision.com/reference/behavior-web)，在 `TDBehaviorTestDemo-web/DemoConfig.js` 填写与 iOS Demo 同名的四个测试参数。
-
-```js
+```
 const PARTNER = '';
 const PARTNER_KEY = '';
 const APP_KEY = '';
 const COUNTRY = '';
 ```
 
-**测试机器** MacBook Pro（15 英寸，2017 年款，型号标识符 `MacBookPro14,3`），四核 Intel Core i7-7820HQ 2.90 GHz，16 GB 内存。运行 macOS Ventura 13.7.8（22H730）和 Safari 18.6（18621.3.11.19.1）。[Apple 机型识别](https://support.apple.com/en-gb/108052)
+**测试机器:** MacBook Pro A1707, macOS Ventura 13.7.8 (22H730), Safari 18.6 (18621.3.11.19.1)
 
-## 启动
 
-macOS Safari 可以直接打开本目录的 index.html。使用 `index.html#performance` 进入性能页，未配置 SDK 测试凭据时自动运行基线。所有按钮仍可操作，登录、注册和支付的 SDK 采集会提示配置。URL 中的 account、password 参数不会被读取。不要通过 URL 传递凭据。
 
-在 TDBehavior-web 根目录执行：
+| 群控工具                                                     | 风险标签    | 是否能触发                                                   | 测试步骤                                                     | 复现视频                                                     | 结果                                                         | 覆盖场景                             |
+| ------------------------------------------------------------ | ----------- | ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------ |
+| **Selenium** version:v4.47.0（Python） 下载地址：[PyPI](https://pypi.org/project/selenium/4.47.0/) 官网：[selenium.dev](https://www.selenium.dev/) | rapid_input | ✅                                                            | 使用 按键精灵手机助手 ([https://download.myanjian.com](https://download.myanjian.com/) v5.2.2) 版本打包 rapid_input-rhythm_input.txt 成二维码![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602afc228fb22ff2c4af57639f697891bbff508d618166268d7443318cc4f16048e3196e59da7f28a1addb37817bd9ef28e4?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)iPhone 使用按键精灵扫描二维码 ![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a60709c486a81f6b40bc097d57f7dbdd518a17bc72b26cd4a791753b4916bbafdacdafaf4a3cc16f5bec36f25494adbb4?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)获得 rhythm_input 脚本在iPhone 按键精灵选择 rhythm_input 脚本直接运行，自动化执行完成后，behavior_risk_label 触发了rapid_input； |                                                              | 触发了rapid_input![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a8169d9d9ddf3b83f002efd8121a39c8deab091fe1057d60a3c99dd465d781af8e18b6082b80e2482518c7b4bed56f8a5?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb) | 1.使用自动化工具快速文字输入的场景； |
+| rapid_touch                                                  | ✅           | 使用 按键精灵手机助手 ([https://download.myanjian.com](https://download.myanjian.com/) v5.2.2) 版本打包 rapid_touch-repeat_touh-abnormal_touch.txt 成二维码![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a0d50ecb3f30f832e498db1b2fe5ba0cf28b6caefda7721bd9b213a11ca08fa4c39c237f10054133f41d18b15cf275a36?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)iPhone 使用按键精灵扫描二维码 ![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a473a1bc8310192c0cb8fd7c80408ab481e1d8df28076aab3a35141f07c96cea849cc2dbe62dfdaeed43b6874e1cb9447?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)获得 rapid_touch-repeat_touh-abnormal_touch脚本在iPhone 按键精灵选择 rapid_touch-repeat_touh-abnormal_touch 脚本直接运行，自动化执行完成后，behavior_risk_label 触发了rapid_touch； |                                                              | 触发了rapid_touch![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a8169d9d9ddf3b83fcaca01794a016637b7a2ede45681f105979c404f4737f920bff5bbdec8de2975811d3e1c89387f74?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb) | 1.使用自动化工具抢票的场景                                   |                                      |
+| repeat_touch                                                 | ✅           | 使用 按键精灵手机助手 ([https://download.myanjian.com](https://download.myanjian.com/) v5.2.2) 版本打包 rapid_touch-repeat_touh-abnormal_touch.txt 成二维码![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a0d50ecb3f30f832e498db1b2fe5ba0cf28b6caefda7721bd9b213a11ca08fa4c39c237f10054133f41d18b15cf275a36?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)iPhone 使用按键精灵扫描二维码 ![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a473a1bc8310192c0cb8fd7c80408ab481e1d8df28076aab3a35141f07c96cea849cc2dbe62dfdaeed43b6874e1cb9447?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)获得 rapid_touch-repeat_touh-abnormal_touch脚本在iPhone 按键精灵选择 rapid_touch-repeat_touh-abnormal_touch 脚本直接运行，自动化执行完成后，behavior_risk_label 触发了repeat_touch； |                                                              | 触发了repeat_touch![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a8169d9d9ddf3b83fcaca01794a016637b7a2ede45681f105979c404f4737f920bff5bbdec8de2975811d3e1c89387f74?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb) | 1.使用自动化工具抢票的场景                                   |                                      |
+| same_touch                                                   | ✅           | 使用 按键精灵手机助手 ([https://download.myanjian.com](https://download.myanjian.com/) v5.2.2) 版本打包 same_touch-center_touch-straight_scroll-abnormal_touch.txt成二维码![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a8169d9d9ddf3b83febc08b86c3a3f431ecc4a1a90fb03d0396300a49994749a1157289ea784858c770eeff954fb823c0?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)iPhone 使用按键精灵扫描二维码 ![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a6d6e809e475597e6df28feb051da1478d58d5ffc1c51e7c232c30af1d8f18bc5a0c640cf3eeecb0084deca340b910e30?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)获得 same_touch-center_touch-straight_scroll-abnormal_touch脚本在iPhone 按键精灵选择 same_touch-center_touch-straight_scroll-abnormal_touch 脚本直接运行，自动化执行完成后，behavior_risk_label 触发了same_touch； |                                                              | 触发了same_touch![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a822951806323f89643e7e7e70c68c4df277f314331a00fe172e60237077b7e354bdb245cbffee05fde5c63387cdabd18?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb) | 1.使用自动化工具抢票的场景                                   |                                      |
+| center_touch                                                 | ✅           | 使用 按键精灵手机助手 ([https://download.myanjian.com](https://download.myanjian.com/) v5.2.2) 版本打包 same_touch-center_touch-straight_scroll-abnormal_touch.txt成二维码![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a8169d9d9ddf3b83febc08b86c3a3f431ecc4a1a90fb03d0396300a49994749a1157289ea784858c770eeff954fb823c0?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)iPhone 使用按键精灵扫描二维码 ![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a6d6e809e475597e6df28feb051da1478d58d5ffc1c51e7c232c30af1d8f18bc5a0c640cf3eeecb0084deca340b910e30?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)获得 same_touch-center_touch-straight_scroll-abnormal_touch脚本在iPhone 按键精灵选择 same_touch-center_touch-straight_scroll-abnormal_touch 脚本直接运行，自动化执行完成后，behavior_risk_label 触发了center_touch； |                                                              | 触发了center_touch![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a822951806323f89643e7e7e70c68c4df277f314331a00fe172e60237077b7e354bdb245cbffee05fde5c63387cdabd18?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb) | 1.使用通用自动化脚本群控不同类型设备的场景                   |                                      |
+| straight_scroll                                              | ✅           | 使用 按键精灵手机助手 ([https://download.myanjian.com](https://download.myanjian.com/) v5.2.2) 版本打包 same_touch-center_touch-straight_scroll-abnormal_touch.txt成二维码![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a8169d9d9ddf3b83febc08b86c3a3f431ecc4a1a90fb03d0396300a49994749a1157289ea784858c770eeff954fb823c0?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)iPhone 使用按键精灵扫描二维码 ![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a6d6e809e475597e6df28feb051da1478d58d5ffc1c51e7c232c30af1d8f18bc5a0c640cf3eeecb0084deca340b910e30?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)获得 same_touch-center_touch-straight_scroll-abnormal_touch脚本在iPhone 按键精灵选择 same_touch-center_touch-straight_scroll-abnormal_touch 脚本直接运行，自动化执行完成后，behavior_risk_label 触发了straight_scroll； |                                                              | 触发了straight_scroll![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a822951806323f89643e7e7e70c68c4df277f314331a00fe172e60237077b7e354bdb245cbffee05fde5c63387cdabd18?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb) | 1.使用自动化脚本滑动的场景；                                 |                                      |
+| rhythm_input                                                 | ✅           | 使用 按键精灵手机助手 ([https://download.myanjian.com](https://download.myanjian.com/) v5.2.2) 版本打包 rapid_input-rhythm_input.txt 成二维码![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602afc228fb22ff2c4af57639f697891bbff508d618166268d7443318cc4f16048e3196e59da7f28a1addb37817bd9ef28e4?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)iPhone 使用按键精灵扫描二维码 ![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a60709c486a81f6b40bc097d57f7dbdd518a17bc72b26cd4a791753b4916bbafdacdafaf4a3cc16f5bec36f25494adbb4?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)获得 rhythm_input 脚本在iPhone 按键精灵选择 rhythm_input 脚本直接运行，自动化执行完成后，behavior_risk_label 触发了rhythm_input； |                                                              | 触发了rhythm_input![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a8169d9d9ddf3b83f002efd8121a39c8deab091fe1057d60a3c99dd465d781af8e18b6082b80e2482518c7b4bed56f8a5?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb) | 1.使用自动化工具键盘逐个字符输入的场景；                     |                                      |
+| abnormal_touch                                               | ✅           | 使用 按键精灵手机助手 ([https://download.myanjian.com](https://download.myanjian.com/) v5.2.2) 版本打包 rapid_touch-repeat_touh-abnormal_touch.txt 成二维码![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a0d50ecb3f30f832e498db1b2fe5ba0cf28b6caefda7721bd9b213a11ca08fa4c39c237f10054133f41d18b15cf275a36?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)iPhone 使用按键精灵扫描二维码 ![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a473a1bc8310192c0cb8fd7c80408ab481e1d8df28076aab3a35141f07c96cea849cc2dbe62dfdaeed43b6874e1cb9447?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)获得 rapid_touch-repeat_touh-abnormal_touch脚本在iPhone 按键精灵选择 rapid_touch-repeat_touh-abnormal_touch 脚本直接运行，自动化执行完成后，behavior_risk_label 触发了abnormal_touch； |                                                              | 触发了abnormal_touch![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a8169d9d9ddf3b83fcaca01794a016637b7a2ede45681f105979c404f4737f920bff5bbdec8de2975811d3e1c89387f74?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb) | 1.使用本工具的所有场景                                       |                                      |
+| stationary_face                                              | ✅           | 使用 按键精灵手机助手 ([https://download.myanjian.com](https://download.myanjian.com/) v5.2.2) 版本打包 stationary_face-same_touch-center_touch-abnormal_touch.txt 成二维码![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602afc228fb22ff2c4afdbf83e09dd8438da8d98c680c5a12060a229d2ff9f4ce9d8beeba86362d1bebef3835433dd0293c2?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)iPhone 使用按键精灵扫描二维码 ![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a15464a86392b1bf53531df4dd721fc1da17242bcd1bec487908d5f466ff3109c1a89e6fa967cddeab52ea7a4b563d384?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb)获得 stationary_face-same_touch-center_touch-abnormal_touch 脚本在iPhone 按键精灵选择 stationary_face-same_touch-center_touch-abnormal_touch 脚本直接运行，自动化执行完成后，behavior_risk_label 触发了stationary_face； |                                                              | 触发了stationary_face![img](https://alidocs.dingtalk.com/core/api/resources/img/5eecdaf48460cde513c0eb6e8d12a6014f419e889e68153a75b8339e1c4c2483ae8b6c4ee714dcdd8d68742cd653602a27905087190dd0b96362a8a076cee802932d4cc9418482dc6fe78cf2bcb1059f2d21b19ac60a6abcec25ae8d09d7f073?tmpCode=289991bc-aacf-4d8a-8629-502e5147b8eb) | 1.通过注入人脸攻击视频绕过人脸识别SDK的场景                  |                                      |
+
+## Selenium 风险场景脚本
+
+从 `TDBehaviorTestDemo-web` 目录运行。默认使用 Chrome 打开本地 Demo，也可以用 `--browser safari` 或 `--url` 指定浏览器和已部署的测试页面。
+
+首次运行时创建 Demo 自己的虚拟环境并安装依赖：
 
 ```bash
-npm run build
-python3 -m http.server 8080
+python3 -m venv Selenium/.venv
+Selenium/.venv/bin/python -m pip install -r Selenium/requirements.txt
 ```
 
-打开 [测试 Demo](http://localhost:8080/TDBehaviorTestDemo-web/)。入口加载父目录 dist 中的生产版 SDK 和 Demo 解密映射。推荐通过 HTTP 或 HTTPS 测试联网鉴权和风险查询，浏览器可能拒绝来自 file 页面的跨域请求。真机拍摄需要使用 HTTPS，localhost 可用于本机调试。
+当前 Python 缺少 Selenium 时，脚本会自动使用 `Selenium/.venv`。虚拟环境存放在本机，Git 跟踪依赖清单。
 
-DemoConfig.js 默认使用父目录 dist/demo.html 的本地测试配置。页面使用 PARTNER、APP_KEY 和 COUNTRY 初始化 SDK，并根据 COUNTRY、PARTNER 和 PARTNER_KEY 生成风险查询地址。PARTNER_KEY 为空时只显示本地采集结果。测试时使用虚拟账号和密码。生产网站的风险查询应由服务端保管和使用 PARTNER_KEY。
-
-## 能力测试
-
-| 场景 | 操作 | 检查结果 |
-|---|---|---|
-| 登录 | 输入账号、密码并同意隐私说明，再点 Log in | 采集返回码、解密后的输入和焦点指标 |
-| 注册 | 输入账号、密码及确认密码并同意隐私说明 | 参数校验、注册窗口的采集指标 |
-| 抢票 | 选择日期和席位，在 10 秒倒计时结束后提交并点 Pay Now | 触摸、点击、页面与风险查询结果 |
-| 人脸页面 | 启用摄像头后点 Confirm | 本次摄像头会话中的行为指标 |
-| 本地视频 | 在 Replay Attack Test 中选择自有测试视频 | 本地预览。视频不进入摄像头流，页面不运行活体引擎 |
-
-隐私说明内嵌在 index.html 中，登录和注册共用一个滚动面板。滚动到底后可以同意。桌面可按住鼠标左键向上拖动正文，采集后比较 mouse_path_length 和 mouse_curve_length。使用真机触屏在面板内滑动时，比较 scroll_path_length 和 scroll_curve_length。面板文字是供测试使用的摘要。此 Demo 的账号注册、登录和订单均为本地测试流程，不创建真实账户或订单。抢票提交先显示 1.5 秒处理提示，再弹出支付确认，采集和风险查询则显示单独的进度窗口。
-
-## 性能测试
-
-进入 Performance Lab，点击 Run Full Performance Test，结束后在 View Detailed Results 查看分场景数据和 collect 结果。Download Detailed Results 导出 performance_result.json。
-
-从 `/TDBehaviorTestDemo-web/?baseline=1#performance` 打开同一测试，可运行暂停 SDK 采集的基线。基线使用相同的页面负载，并跳过 collect。
-
-测试按 iOS 的顺序运行 idle_and_sensors、tap、scroll_swipe、screen_edge_pan、pinch_scale、text_input、focus_switch、dialog、screen_switch、orientation_switch 和 collect。动作数和间隔由 performance.js 控制。带 simulated 的记录是页面合成负载，其 isTrusted 和输入来源可能与真机手动输入不同。验证风险标签时，请使用浏览器里的实际操作并核对风险服务返回。
-
-| 性能数据 | Web 口径 |
+| 脚本 | 测试步骤 |
 |---|---|
-| 帧数和慢帧 | 使用 requestAnimationFrame。分场景和总体返回超过 24 ms、32 ms、700 ms 的帧数，以及 P50、P90、P95、P99 和最大帧间隔 |
-| 主线程卡顿时间 | 汇总慢帧间隔，作为页面响应性观测。iOS 的进程 CPU 时间没有等价浏览器接口 |
-| 内存变化 | 使用浏览器提供的 JS heap，用量不可读时显示 Unavailable |
-| Collect time | 从调用 SDK 到同步返回的耗时，等待异步结果的时间包含在该场景的 elapsedMs |
-| 传感器与方向 | 记录浏览器上报的真实事件。请在方向步骤中旋转设备两次，未收到足够事件时明确标记 |
-| 屏幕边缘手势 | 在页面内模拟触摸路径，Web SDK 无 iOS 原生屏幕边缘识别指标 |
+| [rapid_input_rhythm_input.py](Selenium/rapid_input_rhythm_input.py) | 逐字输入测试账号和密码，拖动隐私说明到底，同意后登录。默认目标间隔 240 ms。用 `--input-interval-ms 0` 测快速输入 |
+| [rapid_touch_repeat_touch_abnormal_touch.py](Selenium/rapid_touch_repeat_touch_abnormal_touch.py) | 进入抢票页，在同一位置执行 50 次 WebDriver 触摸，再提交订单、确认支付 |
+| [same_touch_center_touch_straight_scroll_abnormal_touch.py](Selenium/same_touch_center_touch_straight_scroll_abnormal_touch.py) | 输入测试账号和密码，在隐私说明内做固定横坐标的鼠标拖动，再同意并登录 |
+| [stationary_face_same_touch_center_touch_abnormal_touch.py](Selenium/stationary_face_same_touch_center_touch_abnormal_touch.py) | 打开摄像头预览，授权后确认并采集行为。需要 HTTPS 或 localhost |
 
-摄像头预览只调用浏览器 MediaDevices。iOS 原生人脸活体检测及其视频注入测试不适用于此 Web Demo。Web 结果与 iOS 结果应按相同场景比较，CPU、内存和原生手势字段分别按所属平台的口径解读。
+```bash
+python3 Selenium/rapid_input_rhythm_input.py --browser safari --hold
+python3 Selenium/rapid_input_rhythm_input.py --input-interval-ms 0
+```
+
+脚本默认在交互式终端保留浏览器到按下 Enter，使用 `--no-hold` 可在输出结果后退出。结果弹窗和脚本直接显示风险查询接口返回的 JSON。配置 PARTNER_KEY 后，Demo 获取设备指纹 blackBox，再与行为 payload 一同提交。指纹获取失败、网络错误、HTTP 错误和服务端失败消息会直接显示在结果弹窗和脚本输出中。桌面鼠标拖动应核对鼠标轨迹指标。人脸页只验证摄像头场景的行为采集，活体检测结果需要实际的活体服务。

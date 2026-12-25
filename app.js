@@ -19,6 +19,73 @@ let orderTimer;
 let price = 102;
 let day = 0;
 let performanceResult;
+let fingerprintRequest;
+
+function getBlackBox() {
+    if (!fingerprintRequest) {
+        const region = { fra: 'de', idna: 'id' }[config.country] ?? config.country;
+        fingerprintRequest = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            function fail(message) {
+                clearTimeout(timer);
+                script.remove();
+                reject(new Error(message));
+            }
+            const timer = setTimeout(() => fail('Device fingerprint collection timed out.'), 10000);
+            window._fmOpt = {
+                partner: config.partner, timeout: 5000, strictMode: false, geolocation: false,
+                success(value) {
+                    if (typeof value !== 'string' || !value.trim()) {
+                        fail('Device fingerprint SDK returned an empty blackBox.');
+                        return;
+                    }
+                    clearTimeout(timer);
+                    resolve(value.trim());
+                }
+            };
+            script.async = true;
+            script.src = `https://static.trustdecision.com/tdfp/${region}/${encodeURIComponent(config.appKey)}/fm.js?t=${Math.round(Date.now() / 3600000)}`;
+            script.onerror = () => fail('Unable to load the device fingerprint SDK.');
+            document.head.append(script);
+        }).catch(error => {
+            fingerprintRequest = undefined;
+            throw error;
+        });
+    }
+    return fingerprintRequest;
+}
+
+async function queryRisk(payload) {
+    const blackBox = await getBlackBox();
+    const method = 'POST';
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    const body = { black_box: blackBox, behavior: payload };
+    console.log('[Demo] Risk query request\n' + JSON.stringify({ method, url: riskUrl, headers, body }, null, 2));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+        const response = await fetch(riskUrl, {
+            method,
+            headers,
+            body: JSON.stringify(body),
+            signal: controller.signal
+        });
+        const raw = await response.text();
+        if (!response.ok) throw new Error(`Risk service returned HTTP ${response.status}.${raw ? '\n' + raw : ''}`);
+        let result;
+        try { result = JSON.parse(raw); }
+        catch (_) { throw new Error('Invalid risk response.\n' + raw); }
+        if (!['200', '000'].includes(String(result?.code))) {
+            throw new Error(`Risk query failed (${result?.code ?? 'unknown'}): ${result?.message ?? result?.msg ?? 'Unknown error'}`);
+        }
+        return result;
+    } catch (error) {
+        if (controller.signal.aborted) throw new Error('The risk query timed out.');
+        throw error;
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 function showDialog(title, content, { confirm = 'Done', cancel = false, busy = false } = {}) {
     byId('modal-title').textContent = title;
@@ -43,36 +110,27 @@ function showResult(title, result) {
 
 async function collectRisk(title) {
     if (!configured) return showDialog('Behavior collection', 'Set PARTNER, APP_KEY and COUNTRY in DemoConfig.js.');
+    if (!riskUrl) return showDialog('Behavior collection', 'Set PARTNER_KEY and a valid COUNTRY in DemoConfig.js.');
     const progress = showDialog('Checking risk…', 'Collecting behavior and querying risk.', { busy: true });
-    let resultTitle = title;
+    let failure;
     let data;
     try {
         const result = await sdk.collect();
         if (result.code !== 0 || !result.payload) throw new Error(`Collect ${result.code}: ${result.msg}`);
-        const metrics = mapPayloadFields(decryptPayload(result.payload, config.partner));
-        let risk = null;
-        let riskError;
-        if (riskUrl) {
-            try {
-                const response = await fetch(riskUrl, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ behavior: result.payload,
-                        ...(window.tdBlackbox ? { black_box: window.tdBlackbox } : {}) })
-                });
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                risk = await response.json();
-            } catch (error) { riskError = error.message; }
-        }
-        data = { code: result.code, msg: result.msg, metrics, risk,
-            ...(riskError ? { riskError } : {}) };
-        if (riskError) resultTitle = 'Unable to complete risk check';
+        data = await queryRisk(result.payload);
     } catch (error) {
-        resultTitle = 'Unable to complete risk check';
-        data = { error: error.message };
+        failure = error;
     }
     modal.close();
     await progress;
-    await showResult(resultTitle, data);
+    if (failure) {
+        const details = document.createElement('pre');
+        details.dataset.riskError = '';
+        details.textContent = failure.message;
+        await showDialog('Unable to complete risk check', details);
+    } else {
+        await showResult(title, data);
+    }
 }
 
 function updateDate() {
