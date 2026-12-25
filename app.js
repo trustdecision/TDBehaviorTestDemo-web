@@ -13,13 +13,29 @@ const sdk = window.TDBehavior;
 const configured = Boolean(sdk && config.partner && config.appKey && config.country);
 const baseline = !configured || new URLSearchParams(location.search).get('baseline') === '1';
 const modal = byId('modal');
-let cameraStream;
 let videoUrl;
 let orderTimer;
 let price = 102;
 let day = 0;
 let performanceResult;
 let fingerprintRequest;
+let cameraStream;
+let livenessTimer;
+let livenessRun = 0;
+
+const livenessActions = [
+    { prompt: '请向左转头', duration: 1800 },
+    { prompt: '请向右转头', duration: 1800 },
+    { prompt: '请点头', duration: 1800 },
+    { prompt: '请眨眼', duration: 1800 }
+];
+
+function releaseCameraStream() {
+    if (!cameraStream) return;
+    for (const track of cameraStream.getTracks()) track.stop();
+    cameraStream = undefined;
+    byId('preview').srcObject = null;
+}
 
 function getBlackBox() {
     if (!fingerprintRequest) {
@@ -140,9 +156,17 @@ function updateDate() {
     }).format(date);
 }
 
+function selectTicketPrice(button) {
+    for (const seat of byId('ticket').querySelectorAll('[data-price]')) {
+        seat.setAttribute('aria-pressed', String(seat === button));
+    }
+    price = Number(button.dataset.price);
+    byId('seat-class').textContent = 'Adult · ' + button.firstChild.textContent;
+}
+
 function startCountdown() {
     day = 0;
-    byId('ticket').querySelector('[data-price]').click();
+    selectTicketPrice(byId('ticket').querySelector('[data-price]'));
     updateDate();
     const button = byId('order');
     const deadline = Date.now() + 10000;
@@ -157,16 +181,21 @@ function startCountdown() {
 }
 
 function stopPreview() {
-    cameraStream?.getTracks().forEach(track => track.stop());
-    cameraStream = undefined;
     const preview = byId('preview');
+    livenessRun++;
+    clearTimeout(livenessTimer);
     preview.pause();
+    releaseCameraStream();
     preview.srcObject = null;
     preview.removeAttribute('src');
+    preview.load();
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     videoUrl = undefined;
-    preview.hidden = true;
-    byId('face-collect').hidden = true;
+    byId('liveness-stage').hidden = true;
+    byId('liveness-state').textContent = 'ready';
+    byId('liveness-action').textContent = '准备开始';
+    byId('liveness-step').textContent = '0 / 4';
+    byId('camera-status').textContent = 'Local liveness simulation · no remote service';
 }
 
 function route() {
@@ -247,11 +276,7 @@ for (const button of document.querySelectorAll('[data-date]')) {
     button.onclick = () => { day += Number(button.dataset.date); updateDate(); };
 }
 for (const button of document.querySelectorAll('[data-price]')) {
-    button.onclick = () => {
-        for (const seat of document.querySelectorAll('[data-price]')) seat.setAttribute('aria-pressed', String(seat === button));
-        price = Number(button.dataset.price);
-        byId('seat-class').textContent = 'Adult · ' + button.firstChild.textContent;
-    };
+    button.onclick = () => selectTicketPrice(button);
 }
 byId('refund').onclick = () => showDialog('Refund Policy', 'This test order does not generate a charge.');
 byId('order').onclick = async () => {
@@ -263,33 +288,94 @@ byId('order').onclick = async () => {
         await collectRisk('Payment submitted · Risk result');
     }
 };
+function runLivenessSimulation(source) {
+    const run = ++livenessRun;
+    const state = byId('liveness-state');
+    const action = byId('liveness-action');
+    const step = byId('liveness-step');
+    byId('liveness-stage').hidden = false;
+    state.textContent = source === 'camera' ? 'camera active · local simulation' : 'replay stream · local simulation';
+    byId('camera-status').textContent = source === 'camera'
+        ? 'Camera stream active · follow the prompts'
+        : 'Source: TDBehavior_TEST_SYNTHETIC_liveness_replay.mp4 · simulation only';
+    let index = 0;
+    const next = () => {
+        if (run !== livenessRun) return;
+        if (index >= livenessActions.length) {
+            action.textContent = '模拟活体完成';
+            step.textContent = '4 / 4';
+            const success = source === 'camera';
+            releaseCameraStream();
+            state.textContent = success ? 'Face verification successful · simulated' : 'Replay detected · simulated';
+            byId('camera-status').textContent = source === 'camera'
+                ? 'Local simulation completed · server-side verification is required'
+                : 'Replay Attack Test completed · a real service must reject prerecorded input';
+            const result = document.createElement('pre');
+            result.textContent = JSON.stringify({
+                code: success ? 0 : 1,
+                msg: success ? 'success' : 'replay detected',
+                simulated: true,
+                source: source === 'camera' ? 'camera' : 'TDBehavior_TEST_SYNTHETIC_liveness_replay.mp4',
+                actions: livenessActions.map(item => item.prompt)
+            }, null, 2);
+            showDialog(
+                success ? 'Face verification successful' : 'Face verification failed',
+                result,
+                { confirm: 'Confirm' }
+            ).then(value => {
+                if (value === 'confirm') {
+                    collectRisk(success
+                        ? 'Face verification successful · Risk result'
+                        : 'Face verification failed · Risk result');
+                }
+            });
+            return;
+        }
+        const current = livenessActions[index++];
+        action.textContent = current.prompt;
+        step.textContent = `${index} / ${livenessActions.length}`;
+        livenessTimer = setTimeout(next, current.duration);
+    };
+    next();
+}
+
 byId('camera').onclick = async () => {
     stopPreview();
+    if (!navigator.mediaDevices?.getUserMedia) {
+        byId('camera-status').textContent = 'Camera API unavailable. Use HTTPS or localhost.';
+        return;
+    }
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-        if (location.hash !== '#face') { stream.getTracks().forEach(track => track.stop()); return; }
-        cameraStream = stream;
-        byId('preview').srcObject = stream;
-        byId('preview').hidden = false;
-        byId('face-collect').hidden = false;
-        byId('camera-status').textContent = 'Camera preview ready';
-    } catch (error) { byId('camera-status').textContent = error.message; }
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        const preview = byId('preview');
+        preview.srcObject = cameraStream;
+        preview.hidden = false;
+        await preview.play();
+        runLivenessSimulation('camera');
+    } catch (error) {
+        byId('camera-status').textContent = `Camera unavailable: ${error.name || error.message}`;
+    }
 };
-byId('replay').onclick = () => byId('replay-file').click();
-byId('replay-file').onchange = event => {
-    const file = event.target.files[0];
-    if (!file) return;
+byId('face-close').onclick = () => { location.hash = '#login'; };
+function playRecordedPreview(file) {
     stopPreview();
-    videoUrl = URL.createObjectURL(file);
+    if (file) videoUrl = URL.createObjectURL(file);
     const preview = byId('preview');
-    preview.src = videoUrl;
+    preview.src = videoUrl || './TDBehavior_TEST_SYNTHETIC_liveness_replay.mp4';
     preview.controls = true;
     preview.hidden = false;
-    byId('camera-status').textContent = 'Local playback · No liveness result';
-    preview.play().catch(() => {});
+    runLivenessSimulation('replay');
+    preview.play().catch(() => {
+        if (!preview.hidden) byId('camera-status').textContent = 'Source: prerecorded video · Press Play to preview';
+    });
+}
+
+byId('replay').onclick = () => playRecordedPreview();
+byId('replay-file').onchange = event => {
+    const file = event.target.files[0];
+    if (file) playRecordedPreview(file);
     event.target.value = '';
 };
-byId('face-collect').onclick = () => { stopPreview(); return collectRisk('Camera session · Behavior risk result'); };
 
 for (let index = 1; index <= 30; index++) {
     const row = document.createElement('div');

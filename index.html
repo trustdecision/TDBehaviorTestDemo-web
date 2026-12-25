@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TrustDecision Behavior Test Demo</title>
 <link rel="stylesheet" href="./style.css">
-<script src="../dist/tdbehavior.min.js" defer></script>
+<script src="../dist/tdbehavior.js" defer></script>
 <script src="../dist/demo-decrypt.js" defer></script>
 <script src="./DemoConfig.js" defer></script>
 <script src="./performance.js" defer></script>
@@ -57,14 +57,24 @@
     </div>
   </section>
   <section id="face" hidden>
-    <a class="back" href="#login" aria-label="Back">‹</a>
-    <div class="card stack face"><h1>Selfie Time！</h1><p>ready</p>
-      <ul><li>Keep your face within the frame</li><li>Use even lighting</li><li>Remove hats and glasses</li></ul>
-      <video id="preview" hidden muted autoplay playsinline></video>
-      <button id="camera">Start</button><button id="face-collect" class="outline" hidden>Confirm</button>
+    <button id="face-close" class="face-close" aria-label="Close face recognition"><img src="./assets/face/close.png" alt="Close"></button>
+    <div class="card stack face"><h1>Selfie Time！</h1><p id="liveness-state">ready</p>
+      <ul class="face-tips">
+        <li><img src="./assets/face/ocr_tip1.png" alt=""><span>Good lighting</span></li>
+        <li><img src="./assets/face/ocr_tip2.png" alt=""><span>No accessories: glasses, mask, hat, etc</span></li>
+        <li><img src="./assets/face/ocr_tip3.png" alt=""><span>Camera at eye level</span></li>
+      </ul>
+      <div id="liveness-stage" class="liveness-stage" hidden>
+        <video id="preview" muted autoplay playsinline></video>
+        <div class="liveness-guide">
+          <strong id="liveness-action">准备开始</strong>
+          <span id="liveness-step">0 / 4</span>
+        </div>
+      </div>
+      <button id="camera">Start</button>
       <button id="replay" class="outline">Replay Attack Test</button>
       <input id="replay-file" type="file" accept="video/*" hidden>
-      <p id="camera-status" role="status">Powered by TrustDecision</p>
+      <p id="camera-status" role="status">Local liveness simulation · no remote service</p>
     </div>
   </section>
   <section id="performance" hidden>

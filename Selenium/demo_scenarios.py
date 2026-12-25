@@ -1,10 +1,19 @@
 """Run behavior-risk scenarios against the TDBehavior Web test demo."""
 import argparse
 import os
+import platform
+import re
+import subprocess
 import sys
 import time
+from io import BytesIO
 from importlib.util import find_spec
 from pathlib import Path
+from shutil import which
+from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
+from urllib.request import urlopen
+from zipfile import BadZipFile, ZipFile
 
 if find_spec("selenium") is None:
     local_python = Path(__file__).resolve().parent / ".venv" / "bin" / "python"
@@ -16,6 +25,7 @@ if find_spec("selenium") is None:
     )
 
 from selenium import webdriver
+from selenium.common.exceptions import NoSuchDriverException, NoSuchElementException, TimeoutException
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
@@ -24,6 +34,115 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 DEFAULT_DEMO = (Path(__file__).resolve().parents[1] / "index.html").as_uri()
+
+
+def installed_chrome_version(options):
+    chrome = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    if sys.platform != "darwin" or not chrome.is_file():
+        return None
+    options.binary_location = str(chrome)
+    try:
+        output = subprocess.check_output([str(chrome), "--version"], text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    match = re.search(r"\b(\d+\.\d+\.\d+\.\d+)\b", output)
+    return match[1] if match else None
+
+
+def chrome_driver_cache():
+    return Path(os.environ.get("SE_CACHE_PATH") or Path.home() / ".cache" / "selenium")
+
+
+def chrome_driver_path(explicit_path, version):
+    if explicit_path:
+        return explicit_path
+    if version:
+        major = version.split(".", 1)[0]
+        candidates = sorted(
+            chrome_driver_cache().glob(f"chromedriver/mac*/{major}.*/chromedriver"),
+            key=lambda path: tuple(int(part) for part in path.parent.name.split("."))
+            if all(part.isdigit() for part in path.parent.name.split(".")) else (),
+            reverse=True,
+        )
+        for candidate in candidates:
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                return str(candidate)
+    return which("chromedriver")
+
+
+def download_macos_chrome_driver(chrome_version):
+    architecture = {"arm64": "mac-arm64", "x86_64": "mac-x64"}.get(platform.machine())
+    if not chrome_version or not architecture or int(chrome_version.split(".")[0]) < 115:
+        raise ValueError("无法为本机 Chrome 版本及架构自动下载驱动")
+    build, _ = chrome_version.rsplit(".", 1)
+    major = build.split(".", 1)[0]
+    release_url = "https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_"
+    try:
+        with urlopen(release_url + build, timeout=15) as response:
+            version = response.read(128).decode("ascii").strip()
+    except HTTPError as error:
+        if error.code != 404:
+            raise
+        with urlopen(release_url + major, timeout=15) as response:
+            version = response.read(128).decode("ascii").strip()
+    if not re.fullmatch(rf"{major}\.\d+\.\d+\.\d+", version):
+        raise ValueError("Chrome for Testing 未返回匹配的驱动版本")
+    name = f"chromedriver-{architecture}"
+    url = f"https://storage.googleapis.com/chrome-for-testing-public/{version}/{architecture}/{name}.zip"
+    folder = chrome_driver_cache() / "chromedriver" / architecture / version
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / "chromedriver"
+    with urlopen(url, timeout=30) as response, ZipFile(BytesIO(response.read())) as archive:
+        with TemporaryDirectory(dir=folder) as temp:
+            binary = Path(archive.extract(f"{name}/chromedriver", temp))
+            binary.chmod(0o755)
+            binary.replace(target)
+    return str(target)
+
+
+def start_chrome(options, explicit_path):
+    version = installed_chrome_version(options)
+    driver_path = chrome_driver_path(explicit_path, version)
+    if driver_path:
+        print(f"使用本机 ChromeDriver {driver_path}", flush=True)
+        return webdriver.Chrome(service=Service(driver_path), options=options)
+
+    print("未找到本机 ChromeDriver，正在通过 Selenium Manager 查找…", flush=True)
+    os.environ.setdefault("SE_TIMEOUT", "15")
+    try:
+        return webdriver.Chrome(service=Service(), options=options)
+    except NoSuchDriverException as error:
+        if not version:
+            raise SystemExit("无法获取 ChromeDriver，请使用 --chromedriver 指定可执行文件。") from error
+        print("Selenium Manager 未能获取驱动，正在按 Chrome 版本从官方源下载…", flush=True)
+        try:
+            driver_path = download_macos_chrome_driver(version)
+        except (OSError, ValueError, BadZipFile, KeyError) as download_error:
+            raise SystemExit(
+                f"ChromeDriver 下载失败（Chrome {version}）：{download_error}。"
+                "请检查网络，或使用 --chromedriver 指定本地驱动。"
+            ) from download_error
+        print(f"使用已下载的 ChromeDriver {driver_path}", flush=True)
+        return webdriver.Chrome(service=Service(driver_path), options=options)
+
+
+def page_has_focus(driver):
+    return driver.execute_script(
+        "return document.hasFocus() && document.visibilityState === 'visible';"
+    )
+
+
+def restore_safari_focus(driver, wait):
+    if page_has_focus(driver):
+        return
+    # Activate the existing Safari app without creating a new browser window.
+    subprocess.run(
+        ["/usr/bin/open", "-a", "Safari"], check=False, capture_output=True, timeout=5
+    )
+    if page_has_focus(driver):
+        return
+    print("等待 Safari 测试页获得焦点。请完成录屏选区并切回测试窗口。", flush=True)
+    wait.until(page_has_focus, "Safari 测试页没有获得焦点，请结束录屏选区并切回测试窗口")
 
 
 def click(wait, selector):
@@ -48,9 +167,65 @@ def touch(driver, target, *, hold_ms=25):
     }]})
 
 
+def rapid_clicks(driver, target, count=30):
+    actions = [{"type": "pointerMove", "origin": target, "x": 0, "y": 0, "duration": 0}]
+    for _ in range(count):
+        actions.extend([
+            {"type": "pointerDown", "button": 0},
+            {"type": "pause", "duration": 25},
+            {"type": "pointerUp", "button": 0},
+            {"type": "pause", "duration": 25},
+        ])
+    driver.execute(Command.W3C_ACTIONS, {"actions": [{
+        "type": "pointer", "id": "rapid-click-mouse",
+        "parameters": {"pointerType": "mouse"}, "actions": actions,
+    }]})
+
+
 def agree_to_policy(driver, wait, *, straight=False):
-    click(wait, "#login .privacy")
-    policy = wait.until(EC.visibility_of_element_located((By.CSS_SELECTOR, ".privacy-scroll")))
+    button = (By.CSS_SELECTOR, "#login .privacy")
+    visible_policy = EC.visibility_of_element_located((By.CSS_SELECTOR, "#modal[open] .privacy-scroll"))
+
+    def open_policy(browser):
+        try:
+            return visible_policy(browser)
+        except NoSuchElementException:
+            return False
+
+    if driver.find_element(*button).get_attribute("aria-pressed") == "true":
+        return
+
+    policy = open_policy(driver)
+    if not policy:
+        click(wait, button[1])
+        try:
+            policy = WebDriverWait(driver, 3).until(open_policy)
+        except TimeoutException:
+            # A recorder may leave the window unfocused. Retry a native click
+            # once, after Safari regains focus and only while no dialog is open.
+            try:
+                if driver.capabilities.get("browserName", "").lower() == "safari":
+                    restore_safari_focus(driver, wait)
+                else:
+                    wait.until(page_has_focus, "请结束录屏区域选取并将测试浏览器切回前台")
+                policy = open_policy(driver)
+                if not policy and not driver.find_elements(By.CSS_SELECTOR, "#modal[open]"):
+                    click(wait, button[1])
+                if not policy:
+                    policy = WebDriverWait(driver, 3).until(open_policy)
+            except TimeoutException as error:
+                state = driver.execute_script("""
+                    const dialog = document.querySelector('#modal');
+                    return {
+                        focused: document.hasFocus(),
+                        visibility: document.visibilityState,
+                        privacyHandler: typeof document.querySelector('#login .privacy')?.onclick === 'function',
+                        privacyTemplate: Boolean(document.querySelector('#privacy-policy')),
+                        dialogOpen: Boolean(dialog?.open),
+                        policyPresent: Boolean(dialog?.querySelector('.privacy-scroll'))
+                    };
+                """)
+                raise TimeoutException(f"点击隐私条款后未显示弹窗，页面状态 {state}") from error
     if straight:
         # Each move travels vertically, with the same X for the entire drag.
         for _ in range(12):
@@ -100,6 +275,9 @@ def ticket(driver, wait, labels):
         try:
             for _ in range(50):
                 touch(driver, order)
+            if "center_click" in labels:
+                wait.until(EC.element_to_be_clickable((By.ID, "order")))
+                rapid_clicks(driver, order)
         finally:
             driver.execute_script("arguments[0].removeEventListener('click', window.tdBurstGuard, true);", order)
     wait.until(EC.element_to_be_clickable((By.ID, "order")))
@@ -123,8 +301,10 @@ def face(driver, wait, video):
             return !preview.hidden && preview.readyState >= 2;
         """))
         time.sleep(3)
+        return
     click(wait, "#camera")
-    click(wait, "#face-collect")
+    wait.until(EC.visibility_of_element_located((By.ID, "liveness-stage")))
+    wait.until(lambda _: driver.find_element(By.ID, "liveness-action").text != "准备开始")
 
 
 def run(*labels):
@@ -135,33 +315,48 @@ def run(*labels):
     parser.add_argument("--video", type=Path, help="Local test video for the stationary_face preview")
     parser.add_argument("--hold", action=argparse.BooleanOptionalAction, default=True,
                         help="Wait for Enter before closing the browser by default")
+    parser.add_argument("--startup-wait", type=int, default=0, metavar="SECONDS",
+                        help="Wait after the test page is ready (default: 0 seconds)")
     parser.add_argument("--headless", action="store_true", help="Run Chrome without a visible window")
     if "rhythm_input" in labels:
-        parser.add_argument("--input-interval-ms", type=int, default=240,
+        parser.add_argument("--input-interval-ms", type=int, default=280,
                             help="Target interval between keys; 0 sends each field in one call")
     args = parser.parse_args()
-    interval_ms = getattr(args, "input_interval_ms", 240)
+    if args.startup_wait < 0:
+        parser.error("--startup-wait must be nonnegative")
+    interval_ms = getattr(args, "input_interval_ms", 280)
     if interval_ms < 0:
         parser.error("--input-interval-ms must be nonnegative")
     if args.video and ("stationary_face" not in labels or not args.video.is_file()):
         parser.error("--video requires an existing file and stationary_face")
     if args.browser == "safari" and args.headless:
         parser.error("--headless is only supported with Chrome")
+    print(f"正在启动 {args.browser} 浏览器…", flush=True)
     if args.browser == "safari":
         driver = webdriver.Safari()
     else:
         options = webdriver.ChromeOptions()
         if args.headless:
             options.add_argument("--headless=new")
-        driver = webdriver.Chrome(service=Service(args.chromedriver), options=options)
+        driver = start_chrome(options, args.chromedriver)
     with driver:
+        print("浏览器会话已建立，正在打开测试页…", flush=True)
         wait = WebDriverWait(driver, 30)
         driver.get(args.url.split("#", 1)[0] + "#login")
         wait.until(EC.visibility_of_element_located((By.ID, "login")))
+        if args.startup_wait:
+            print(f"测试页已打开。{args.startup_wait} 秒后开始自动操作，请选取浏览器窗口并开始录制。", flush=True)
+            time.sleep(args.startup_wait)
+        if args.browser == "safari":
+            restore_safari_focus(driver, wait)
         if {"rapid_input", "rhythm_input", "straight_scroll"} & set(labels):
             login(driver, wait, labels, input_interval=interval_ms / 1000)
         elif "stationary_face" in labels:
             face(driver, wait, args.video.resolve() if args.video else None)
+            print("已打开内嵌活体测试界面，请在页面内完成检测。" if not args.video else "已打开本地回放预览。")
+            if args.hold and sys.stdin.isatty():
+                input("Press Enter to close the browser. ")
+            return 0
         else:
             ticket(driver, wait, labels)
         result = wait.until(lambda browser: browser.execute_script("""
