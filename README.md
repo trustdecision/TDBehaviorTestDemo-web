@@ -34,6 +34,15 @@ const COUNTRY = '';
 
 从 `TDBehaviorTestDemo-web` 目录运行。默认使用 Chrome 打开本地 Demo，也可以用 `--browser safari` 或 `--url` 指定浏览器和已部署的测试页面。
 
+iPhone Safari 使用 `--browser ios-safari`。先在手机的“设置 → Safari → 高级”中开启“网页检查器”和“远程自动化”，解锁手机，并让 iPhone 与 Mac 连到同一 Wi-Fi。默认情况下脚本在 Mac 的 Wi-Fi 地址上临时提供测试页，退出时关闭服务；也可以用 `--url` 指定手机可访问的 HTTP/HTTPS 页面。有多台 iPhone 时用 `--ios-device-udid` 指定 `idevice_id -l` 输出的设备，脚本会打印实际选中的设备。若 SafariDriver 提示 `Some devices were found, but could not be used`，脚本会重试并显示设备连接状态。无线隧道断开时，请检查 Wi-Fi，必要时用数据线连接并在手机上信任这台 Mac，然后重新运行。
+
+```bash
+python3 Selenium/stationary_face.py --browser ios-safari
+python3 Selenium/rapid_touch.py --browser ios-safari
+```
+
+此前记录中的 Safari 15.6.4、iOS 15.7.3 和设备 UDID `d09734a745e7a3113ea598cf421bc7786a71253b` 实际对应 USB 连接的 **iPhone 6s**；之前把 `devicectl` 中另一台 iPhone 15 Pro Max 误认为测试设备。iPhone 6s 上 `rapid_input_straight_mouse_moving_rhythm_input` 已完成风险查询，记录到 `text_input_count=47`、`text_input_source=32`，风险标签含 `rapid_input`、`rhythm_input`。SafariDriver 的键入行为有会话差异：`input` 有时在 `keyup` 后才到达，脚本会等待实际输入框值，必要时对未写入的字符再执行一次 WebDriver 键入。若仍只有键盘事件而没有输入，可能符合 [WebKit 键入缺陷 322938](https://bugs.webkit.org/show_bug.cgi?id=322938)；脚本会报错，不用脚本赋值伪造输入。iPhone 6s 的 SafariDriver 对 W3C `touch` 和 `mouse` 动作均返回 HTTP 501 `not implemented`，旧 `/touch/perform` 接口返回 404；[WebKit 已记录过同样的 501 响应](https://bugs.webkit.org/show_bug.cgi?id=218232)。普通场景导航退回页面点击时不构成真实触摸，不能用这种执行结果验证触摸指标。iPhone 不提供鼠标移动事件，因此 `straight_mouse_moving` 只能在电脑浏览器验证。若需要传感器指标，建议用 `--url` 指向 HTTPS 测试页。
+
 Android 真机 Chrome 使用 `--browser android-chrome`。默认通过 ADB 将 Demo、`dist` SDK、图片和测试视频复制到手机 Chrome 的 `/sdcard/Android/data/com.android.chrome/files/Download/TDBehaviorTestDemo-web`。手机 Chrome 不加载该目录的 `file://` 测试页，因此脚本同时启动本机临时 HTTP 服务，通过 ADB 反向端口让手机访问同一套项目文件；退出时关闭服务。可使用 `--device-serial` 选择设备、`--device-dir` 调整复制目录，或用 `--url` 指定已部署的 HTTP/HTTPS 页面并跳过复制。脚本会按手机 Chrome 主版本查找 Mac 上缓存的 ChromeDriver；缓存未命中时从 Chrome for Testing 自动下载并缓存 Mac 版驱动，无需手动指定。首次下载需要网络访问。`rapid_click` 为 WebDriver 鼠标指针动作，在手机浏览器上应核对实际事件和指标。
 
 ```bash
@@ -64,7 +73,7 @@ python3 Selenium/rapid_input_straight_mouse_moving_rhythm_input.py --browser saf
 python3 Selenium/rapid_input_straight_mouse_moving_rhythm_input.py --input-interval-ms 0
 ```
 
-脚本默认在交互式终端保留浏览器到按下 Enter，使用 `--no-hold` 可在输出结果后退出。结果弹窗和脚本直接显示风险查询接口返回的 JSON。配置 PARTNER_KEY 后，Demo 获取设备指纹 blackBox，再与行为 payload 一同提交。指纹获取失败、网络错误、HTTP 错误和服务端失败消息会直接显示在结果弹窗和脚本输出中。桌面鼠标拖动应核对鼠标轨迹指标。人脸页只验证摄像头场景的行为采集和本地模拟流程，不能代替生产活体服务。
+脚本默认在交互式终端保留浏览器到按下 Enter，使用 `--no-hold` 可在输出结果后退出。结果弹窗出现后会自动缓慢滚动到底部；可用 `--result-scroll-speed` 调整速度，默认每秒 180 CSS 像素。此滚动操作改变页面滚动位置，不是设备真实触摸。结果弹窗和脚本直接显示风险查询接口返回的 JSON。配置 PARTNER_KEY 后，Demo 获取设备指纹 blackBox，再与行为 payload 一同提交。指纹获取失败、网络错误、HTTP 错误和服务端失败消息会直接显示在结果弹窗和脚本输出中。桌面鼠标拖动应核对鼠标轨迹指标。人脸页只验证摄像头场景的行为采集和本地模拟流程，不能代替生产活体服务。
 
 ## Web 人脸活体测试
 
