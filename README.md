@@ -13,6 +13,31 @@ const COUNTRY = '';
 
 **测试机器:** MacBook Pro A1707, macOS Ventura 13.7.8 (22H730), Safari 18.6 (18621.3.11.19.1)
 
+## Performance Lab（Chrome）
+
+手机上先通过 HTTPS 或 localhost 打开测试页，点击 **Request motion sensor access**。支持显式授权的浏览器会在用户点击时请求运动及方向权限；Android Chrome 会显示 accelerometer、gyroscope 的站点权限状态，并等待实际 `devicemotion` 读数。若提示 denied，请在浏览器站点设置中允许运动传感器。网页不能绕过浏览器拒绝、设备硬件限制或不支持的 API，也不能保证所有手机都有数据。
+
+使用已连接的 Android Chrome 复跑真实传感器场景：
+
+```bash
+TDBehaviorTestDemo-web/Selenium/.venv/bin/python \
+  TDBehaviorTestDemo-web/Selenium/performance_chrome.py \
+  --browser android-chrome --device-serial 8ae7898a --runs 5 \
+  --output doc/TDBehavior-Web-Android-Chrome-性能测试原始数据.json
+```
+
+`index.html` 加载 `../dist/tdbehavior.min.js`。Performance Lab 的 16 个场景覆盖 `touch`、`click`、`scroll`、`textInput`、`keydown`、`mouse`、`application`、`orientation`、`scale`、`gyroscope`、`accelerometer` 这 11 类 SDK 开关。运行结束后页面显示各类实际采集条数，详细结果可下载。桌面 Chrome 的触摸、传感器、方向和前后台变化由测试页模拟，用于验证采集及处理链路；真机硬件采集需另测。
+
+从父工程根目录复跑本机 Chrome 对照测试：
+
+```bash
+TDBehaviorTestDemo-web/Selenium/.venv/bin/python \
+  TDBehaviorTestDemo-web/Selenium/performance_chrome.py --runs 5 \
+  --output doc/TDBehavior-Web-Chrome-性能测试原始数据.json
+```
+
+结果与测试口径见父工程 [行为采集性能测试报告](../doc/行为采集性能测试报告.md) 的 Web v1.6.0 部分。
+
 
 
 | 群控工具 | 风险标签 | 是否能触发 | 测试步骤 | 复现视频 | 结果 | 覆盖场景 |

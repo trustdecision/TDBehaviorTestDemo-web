@@ -1,0 +1,172 @@
+"""Run the online real-sensor Demo in an authorized ordinary iPhone Safari tab.
+
+Web Inspector attaches to the user's existing Safari tab, retaining the motion
+sensor permission that SafariDriver automation sessions do not inherit.
+"""
+import argparse
+import asyncio
+import json
+import statistics
+from pathlib import Path
+from urllib.request import urlopen
+
+from pymobiledevice3.cli.webinspector import webinspector_service
+from pymobiledevice3.lockdown import create_using_usbmux
+
+
+URL = 'https://www.princekin6.com/TDBehaviorTestDemo-web/index.html#performance'
+ROOT = Path(__file__).resolve().parents[2]
+
+
+async def evaluate(session, expression):
+    return await session.runtime_evaluate(expression, return_by_value=True)
+
+
+async def restore_demo(session, baseline):
+    local_html = (ROOT / 'TDBehaviorTestDemo-web/index.html').read_text()
+    with urlopen(URL.split('#')[0], timeout=15) as response:
+        online_html = response.read().decode()
+        if online_html != local_html:
+            raise RuntimeError('Online index.html differs from the local Demo; cannot compare safely')
+    if './tdbehavior.min.js' not in online_html or './demo-decrypt.js' not in online_html:
+        raise RuntimeError('Online Demo does not reference its deployed SDK assets')
+    await evaluate(session, 'window.TDBehavior?.stop?.()')
+    query = '?sensorMode=real&baseline=1' if baseline else '?sensorMode=real'
+    await evaluate(session, 'history.replaceState(null,"",' + json.dumps(URL.split('#')[0] + query + '#performance') + ')')
+    await evaluate(session, 'document.open();document.write(' + json.dumps(online_html) + ');document.close()')
+    for _ in range(60):
+        ready = await evaluate(session, '''Boolean(
+            window.TDBehavior?.sdkVersion?.() === '1.6.0' &&
+            typeof window.decryptPayload === 'function' &&
+            typeof document.getElementById('run')?.onclick === 'function')''')
+        if ready:
+            break
+        await asyncio.sleep(.25)
+    else:
+        raise RuntimeError('Online SDK, decrypt script, or performance handler did not load')
+    state = await evaluate(session, '''JSON.stringify({
+        sdk:window.TDBehavior?.sdkVersion(),
+        secure:isSecureContext,
+        run:typeof document.getElementById('run').onclick,
+        baseline:new URLSearchParams(location.search).get('baseline')
+    })''')
+    parsed = json.loads(state)
+    if parsed['sdk'] != '1.6.0' or not parsed['secure'] or parsed['run'] != 'function':
+        raise RuntimeError(f'Online Demo initialization failed: {parsed}')
+
+
+async def real_motion_probe(session, seconds=4):
+    await evaluate(session, '''(() => {
+        window.__tdRealMotion = {total:0,gyroscope:0,accelerometer:0};
+        window.__tdRealMotionListener = event => {
+            const counts = window.__tdRealMotion;
+            counts.total++;
+            const rotation = event.rotationRate;
+            const gravity = event.accelerationIncludingGravity;
+            if (rotation && [rotation.alpha,rotation.beta,rotation.gamma].some(Number.isFinite)) counts.gyroscope++;
+            if (gravity && [gravity.x,gravity.y,gravity.z].some(Number.isFinite)) counts.accelerometer++;
+        };
+        window.addEventListener('devicemotion', window.__tdRealMotionListener);
+    })()''')
+    await asyncio.sleep(seconds)
+    counts = json.loads(await evaluate(session, 'JSON.stringify(window.__tdRealMotion)'))
+    await evaluate(session, 'window.removeEventListener("devicemotion",window.__tdRealMotionListener)')
+    return counts
+
+
+async def run_suite(session, baseline):
+    await restore_demo(session, baseline)
+    probe = await real_motion_probe(session)
+    print('Real devicemotion probe:', probe, flush=True)
+    if probe['gyroscope'] <= 0 or probe['accelerometer'] <= 0:
+        raise RuntimeError('No real gyroscope/accelerometer values in this Safari tab')
+    await evaluate(session, 'document.getElementById("run").click()')
+    for _ in range(120):
+        state = json.loads(await evaluate(session, '''JSON.stringify({
+            status:document.getElementById('perf-status').textContent,
+            progress:document.getElementById('perf-progress').value,
+            max:document.getElementById('perf-progress').max,
+            disabled:document.getElementById('run').disabled
+        })'''))
+        if state['status'].startswith('Completed') and not state['disabled']:
+            break
+        if not state['disabled'] and not state['status'].startswith('Ready'):
+            raise RuntimeError(f'Performance suite failed: {state}')
+        await asyncio.sleep(1)
+    else:
+        raise RuntimeError(f'Performance suite timed out: {state}')
+    await evaluate(session, 'document.getElementById("details").click()')
+    result = json.loads(await evaluate(session, 'document.querySelector("#modal-content pre").textContent'))
+    if result['sdk_enabled'] == baseline:
+        raise RuntimeError('Baseline/SDK mode mismatch')
+    motion = next(item for item in result['scenarios'] if item['name'] == 'motion_sensors_12')
+    if motion.get('observedByDemo', 0) <= 0:
+        raise RuntimeError('No real motion events during performance scenario')
+    if not baseline:
+        collection = result.get('collection') or {}
+        metrics = collection.get('metrics') or {}
+        if collection.get('code') != 0 or any(metrics.get(name, 0) <= 0 for name in (
+            'gyroscope_total_events_count', 'accelerometer_total_events_count'
+        )):
+            raise RuntimeError('SDK did not collect both real sensor metrics')
+    return {'mode': 'baseline' if baseline else 'sdk', 'sensor_mode': 'real',
+            'browser': 'iPhone 6s Safari 15.6.4, ordinary tab via Web Inspector',
+            'session_asset_repair': False, 'asset_source': 'online',
+            'pre_suite_real_motion': probe, **result}
+
+
+async def main(args):
+    lockdown = await create_using_usbmux(serial=args.udid, autopair=False)
+    async with webinspector_service(lockdown) as inspector:
+        pages = await inspector.get_open_application_pages(timeout=1)
+        candidates = [entry for entry in pages if URL.split('#')[0] in entry.page.web_url
+                      and not entry.page.web_connection_id]
+        candidates.sort(key=lambda entry: entry.page.id_, reverse=True)
+        if args.page_id:
+            candidates = [entry for entry in candidates if entry.page.id_ == args.page_id]
+        if not candidates:
+            raise RuntimeError('No unoccupied iPhone Safari Demo tab; open a fresh ordinary Safari tab')
+        entry = candidates[0]
+        session = await asyncio.wait_for(inspector.inspector_session(entry.application, entry.page), 10)
+        try:
+            await session.runtime_enable()
+            state = json.loads(await evaluate(session, '''JSON.stringify({
+                visible:document.visibilityState,
+                status:document.getElementById('motion-permission-status')?.textContent,
+                secure:isSecureContext
+            })'''))
+            print('Selected Safari page:', entry.page.id_, state, flush=True)
+            if not args.probe_only and state['visible'] != 'visible':
+                raise RuntimeError('The selected Safari tab is hidden; keep a fresh Demo tab in front')
+            if args.probe_only:
+                await restore_demo(session, baseline=False)
+                print('Online SDK:', await evaluate(session, 'window.TDBehavior?.sdkVersion()'), flush=True)
+                print('Motion probe:', await real_motion_probe(session), flush=True)
+                return
+            results = []
+            for index in range(args.runs):
+                for baseline in (True, False):
+                    result = await run_suite(session, baseline)
+                    results.append(result)
+                    args.output.parent.mkdir(parents=True, exist_ok=True)
+                    args.output.write_text(json.dumps(results, ensure_ascii=False, indent=2) + '\n')
+                    print(f"{index + 1}/{args.runs} {result['mode']}: "
+                          f"{result['suite_wall_ms']}ms, motion={result['pre_suite_real_motion']}", flush=True)
+            for mode in ('baseline', 'sdk'):
+                values = [item['suite_wall_ms'] for item in results if item['mode'] == mode]
+                print(f'median {mode}: {statistics.median(values)}ms', flush=True)
+        finally:
+            await inspector.teardown_inspector_socket(
+                session.protocol.id_, entry.application.id_, entry.page.id_)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--udid', default='d09734a745e7a3113ea598cf421bc7786a71253b')
+    parser.add_argument('--page-id', type=int)
+    parser.add_argument('--probe-only', action='store_true')
+    parser.add_argument('--runs', type=int, default=5)
+    parser.add_argument('--output', type=Path,
+                        default=ROOT / 'doc/TDBehavior-Web-iPhone6s-Safari-真实传感器性能测试原始数据.json')
+    args = parser.parse_args()
+    asyncio.run(main(args))

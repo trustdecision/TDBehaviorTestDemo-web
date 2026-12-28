@@ -392,6 +392,55 @@ byId('download').onclick = () => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 let runningTest;
+byId('motion-permission').onclick = async () => {
+    const status = byId('motion-permission-status');
+    if (!window.isSecureContext) {
+        status.textContent = 'Motion sensors require HTTPS or localhost.';
+        return;
+    }
+    // Both calls must begin in this click's user activation, before the first await.
+    try {
+        const requests = [];
+        if (typeof window.DeviceMotionEvent?.requestPermission === 'function')
+            requests.push(window.DeviceMotionEvent.requestPermission());
+        if (typeof window.DeviceOrientationEvent?.requestPermission === 'function')
+            requests.push(window.DeviceOrientationEvent.requestPermission());
+        const states = await Promise.all(requests);
+        if (states.includes('denied')) {
+            status.textContent = 'Motion sensor access denied. Allow it in browser site settings.';
+            return;
+        }
+        if (!requests.length && navigator.permissions?.query) {
+            const permissions = await Promise.all(['accelerometer', 'gyroscope'].map(async name => {
+                try { return { name, state: (await navigator.permissions.query({ name })).state }; }
+                catch (_) { return { name, state: 'browser-managed' }; }
+            }));
+            status.textContent = `Motion sensor permissions: ${permissions.map(item => `${item.name}: ${item.state}`).join(', ')}.`;
+            if (permissions.some(item => item.state === 'denied')) {
+                status.textContent += ' Allow motion sensors in browser site settings.';
+                return;
+            }
+        } else status.textContent = 'Motion sensor access granted. Waiting for real readings.';
+        let receivedMotion = false;
+        const onMotion = event => {
+            const rotation = event.rotationRate;
+            const acceleration = event.accelerationIncludingGravity;
+            if (!rotation && !acceleration) return;
+            receivedMotion = true;
+            window.removeEventListener('devicemotion', onMotion);
+            status.textContent = `Real motion reading received: gyroscope ${Boolean(rotation)}, accelerometer ${Boolean(acceleration)}.`;
+        };
+        window.addEventListener('devicemotion', onMotion);
+        setTimeout(() => {
+            window.removeEventListener('devicemotion', onMotion);
+            if (!receivedMotion) status.textContent += ' No real motion reading received; check browser and device settings.';
+        }, 5000);
+        sdk?.stop();
+        if (configured) sdk.start();
+    } catch (error) {
+        status.textContent = `Motion sensor request failed: ${error.message}`;
+    }
+};
 byId('run').onclick = async () => {
     const button = byId('run');
     button.disabled = true;
@@ -400,7 +449,7 @@ byId('run').onclick = async () => {
     runningTest = new AbortController();
     try {
         performanceResult = await runPerformance({ sdk, partner: config.partner, byId, showDialog,
-            signal: runningTest.signal, baseline, configured });
+            signal: runningTest.signal, baseline });
         byId('details').disabled = false;
         byId('download').disabled = false;
         byId('perf-status').textContent = 'Completed · View Detailed Results';
