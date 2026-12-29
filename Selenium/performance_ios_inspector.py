@@ -6,6 +6,7 @@ sensor permission that SafariDriver automation sessions do not inherit.
 import argparse
 import asyncio
 import json
+import re
 import statistics
 from pathlib import Path
 from urllib.request import urlopen
@@ -74,7 +75,7 @@ async def real_motion_probe(session, seconds=4):
     return counts
 
 
-async def run_suite(session, baseline):
+async def run_suite(session, baseline, browser):
     await restore_demo(session, baseline)
     probe = await real_motion_probe(session)
     print('Real devicemotion probe:', probe, flush=True)
@@ -110,7 +111,7 @@ async def run_suite(session, baseline):
         )):
             raise RuntimeError('SDK did not collect both real sensor metrics')
     return {'mode': 'baseline' if baseline else 'sdk', 'sensor_mode': 'real',
-            'browser': 'iPhone 6s Safari 15.6.4, ordinary tab via Web Inspector',
+            'browser': browser,
             'session_asset_repair': False, 'asset_source': 'online',
             'pre_suite_real_motion': probe, **result}
 
@@ -130,6 +131,11 @@ async def main(args):
         session = await asyncio.wait_for(inspector.inspector_session(entry.application, entry.page), 10)
         try:
             await session.runtime_enable()
+            user_agent = await evaluate(session, 'navigator.userAgent')
+            safari = re.search(r'Version/([^ ]+)', user_agent or '')
+            browser = (f"{lockdown.all_values.get('ProductType', 'iPhone')}, "
+                       f"iOS {lockdown.product_version}, Safari "
+                       f"{safari.group(1) if safari else 'unknown'}, ordinary tab via Web Inspector")
             state = json.loads(await evaluate(session, '''JSON.stringify({
                 visible:document.visibilityState,
                 status:document.getElementById('motion-permission-status')?.textContent,
@@ -146,7 +152,7 @@ async def main(args):
             results = []
             for index in range(args.runs):
                 for baseline in (True, False):
-                    result = await run_suite(session, baseline)
+                    result = await run_suite(session, baseline, browser)
                     results.append(result)
                     args.output.parent.mkdir(parents=True, exist_ok=True)
                     args.output.write_text(json.dumps(results, ensure_ascii=False, indent=2) + '\n')
@@ -169,4 +175,6 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path,
                         default=ROOT / 'doc/TDBehavior-Web-iPhone6s-Safari-真实传感器性能测试原始数据.json')
     args = parser.parse_args()
+    if args.runs < 1:
+        parser.error('--runs must be positive')
     asyncio.run(main(args))
