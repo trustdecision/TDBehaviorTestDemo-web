@@ -66,7 +66,7 @@ function center(target) {
     return [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2];
 }
 
-async function runPerformance({ sdk, partner, byId, showDialog, signal, baseline }) {
+async function runPerformance({ sdk, byId, showDialog, signal, baseline }) {
     const realSensors = new URLSearchParams(location.search).get('sensorMode') === 'real';
     const surface = byId('surface');
     const feed = byId('feed');
@@ -316,22 +316,12 @@ async function runPerformance({ sdk, partner, byId, showDialog, signal, baseline
     byId('memory').textContent = heapChangeBytes === null ? 'Unavailable' : (heapChangeBytes / 1048576).toFixed(2) + ' MB';
     byId('frames').textContent = ending.slowFrames + ' frames';
     byId('collect-time').textContent = baseline ? '—' : syncCollectMs.toFixed(2) + ' ms';
-    const mapped = collected?.payload ? mapPayloadFields(decryptPayload(collected.payload, partner)) : null;
-    const coverage = mapped ? {
-        touch: mapped.touch_total_events_count, click: mapped.click_total_events_count,
-        scroll: mapped.scroll_total_events_count, textInput: mapped.text_input_total_events_count,
-        keydown: mapped.keyboard_total_keys_pressed_count, mouse: mapped.collect?.count?.mouse,
-        application: mapped.collect?.count?.application, orientation: mapped.collect?.count?.orientation,
-        scale: mapped.scale_total_events_count, gyroscope: mapped.gyroscope_total_events_count,
-        accelerometer: mapped.accelerometer_total_events_count
-    } : null;
-    byId('perf-coverage').textContent = coverage
-        ? Object.entries(coverage).map(([name, count]) => `${name}: ${count ?? 'n/a'}`).join(' · ')
-        : 'SDK collection disabled in baseline';
+    byId('perf-coverage').textContent = collected?.payload
+        ? `collect succeeded · encrypted payload ${collected.payload.length} characters`
+        : 'SDK not integrated in this test';
     return { sdk_enabled: !baseline, sdk_version: sdk?.sdkVersion() ?? null,
         suite_wall_ms: Math.round(performance.now() - suiteStart), ...ending, heapChangeBytes,
-        overall: frames.metrics(), scenarios: results, coverage, collection: collected ? {
-            code: collected.code, msg: collected.msg,
-            metrics: mapped
+        overall: frames.metrics(), scenarios: results, collection: collected ? {
+            code: collected.code, msg: collected.msg, payload_length: collected.payload?.length ?? 0
         } : null };
 }

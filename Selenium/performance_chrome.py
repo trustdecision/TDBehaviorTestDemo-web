@@ -1,14 +1,12 @@
 """Measure the same Demo performance suite with SDK disabled and enabled."""
 import argparse
 import json
-import re
 import statistics
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
-from urllib.request import urlopen
 
 import subprocess
 from demo_scenarios import start_chrome, start_android_chrome, start_ios_safari
@@ -33,7 +31,9 @@ def test_url(url, baseline, sensor_mode):
     parts = urlsplit(url)
     query = dict(parse_qsl(parts.query, keep_blank_values=True))
     query.pop('baseline', None)
+    query.pop('sdk', None)
     query.pop('sensorMode', None)
+    query['sdk'] = 'off' if baseline else 'on'
     if baseline:
         query['baseline'] = '1'
     if sensor_mode == 'real':
@@ -41,48 +41,21 @@ def test_url(url, baseline, sensor_mode):
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), 'performance'))
 
 
-def restore_online_demo(driver, root, url):
-    """Repair missing /dist assets inside this Safari session; do not change the server."""
-    parts = urlsplit(url)
-    if parts.scheme != 'https' or parts.netloc != 'www.princekin6.com' or \
-            parts.path != '/TDBehaviorTestDemo-web/index.html':
-        raise RuntimeError('Session asset repair is limited to the verified test Demo URL')
-    local_html = (root / 'TDBehaviorTestDemo-web/index.html').read_text()
-    with urlopen('https://www.princekin6.com/TDBehaviorTestDemo-web/index.html', timeout=15) as response:
-        if response.read().decode() != local_html:
-            raise RuntimeError('Online Demo HTML differs from local HTML; cannot repair assets safely')
-    html = re.sub(r'<script\b[^>]*></script>', '', local_html)
-    driver.execute_script('document.open();document.write(arguments[0]);document.close()', html)
-    for path in ('dist/tdbehavior.min.js', 'dist/demo-decrypt.js'):
-        driver.execute_script('const script=document.createElement("script");'
-                              'script.textContent=arguments[0];document.head.appendChild(script)',
-                              (root / path).read_text())
-    for name in ('DemoConfig.js', 'performance.js', 'app.js'):
-        src = f'https://www.princekin6.com/TDBehaviorTestDemo-web/{name}'
-        loaded = driver.execute_async_script(
-            'const done=arguments[arguments.length-1];const script=document.createElement("script");'
-            'script.src=arguments[0];script.onload=()=>done(true);script.onerror=()=>done(false);'
-            'document.head.appendChild(script)', src)
-        if not loaded:
-            raise RuntimeError(f'Online Demo script failed to load: {name}')
-
-
-def run_once(url, baseline, chromedriver, browser, serial, ios_udid, sensor_mode,
-             root, repair_online_assets):
+def run_once(url, baseline, chromedriver, browser, serial, ios_udid, sensor_mode):
     options = webdriver.ChromeOptions()
     options.add_argument('--window-size=1280,900')
     with (start_android_chrome(chromedriver, serial) if browser == 'android-chrome'
           else start_ios_safari(ios_udid) if browser == 'ios-safari'
           else start_chrome(options, chromedriver)) as driver:
         driver.get(test_url(url, baseline, sensor_mode))
-        if repair_online_assets:
-            restore_online_demo(driver, root, url)
         wait = WebDriverWait(driver, 100)
         secure_context = driver.execute_script('return window.isSecureContext')
         if browser == 'ios-safari' and sensor_mode == 'real' and not secure_context:
             raise RuntimeError('iPhone Safari motion sensors require a trusted HTTPS page or iPhone localhost; this URL is not a secure context')
         wait.until(lambda browser: browser.execute_script(
-            "return document.getElementById('run') && window.TDBehavior?.sdkVersion() === '1.6.0'"
+            "return document.getElementById('run') && "
+            "(new URLSearchParams(location.search).get('baseline') === '1' "
+            "? !window.TDBehavior : window.TDBehavior?.sdkVersion() === '1.6.0')"
         ))
         if sensor_mode == 'real':
             if browser == 'ios-safari':
@@ -137,22 +110,16 @@ def run_once(url, baseline, chromedriver, browser, serial, ios_udid, sensor_mode
         collection = result.get('collection')
         if not baseline and (not collection or collection['code'] != 0):
             raise RuntimeError(f'SDK collect failed: {collection}')
-        metrics = (collection or {}).get('metrics') or {}
-        coverage = result.get('coverage')
-        if browser != 'ios-safari' and not baseline and (not coverage or any(not isinstance(count, (int, float)) or count <= 0
-                                             for count in coverage.values())):
-            raise RuntimeError(f'Event category missing from collect: {coverage}')
+        if not baseline and not collection.get('payload_length', 0):
+            raise RuntimeError('SDK collect returned no encrypted payload')
         if browser == 'ios-safari' and sensor_mode == 'real':
             motion = next(item for item in result['scenarios'] if item['name'] == 'motion_sensors_12')
             if motion.get('observedByDemo', 0) <= 0:
                 raise RuntimeError('Safari permission was reported, but no real devicemotion events were observed')
-            if not baseline and (metrics.get('gyroscope_total_events_count', 0) <= 0 or
-                                 metrics.get('accelerometer_total_events_count', 0) <= 0):
-                raise RuntimeError('Safari received motion events, but gyroscope/accelerometer metrics are missing')
         return {
             'mode': 'baseline' if baseline else 'sdk',
             'sensor_mode': sensor_mode,
-            'session_asset_repair': repair_online_assets,
+            'sdk_loaded': not baseline,
             'secure_context': secure_context,
             'browser_version': driver.capabilities.get('browserVersion'),
             'permission_status': permission_status,
@@ -166,13 +133,7 @@ def run_once(url, baseline, chromedriver, browser, serial, ios_udid, sensor_mode
             'collect_call_ms': next((item.get('callMs') for item in result['scenarios']
                                      if item['name'] == 'collect_sync'), None),
             'collect_code': collection['code'] if collection else None,
-            'coverage': coverage,
-            'collection_counts': {name: metrics.get(name) for name in (
-                'touch_total_events_count', 'click_total_events_count', 'scroll_total_events_count',
-                'text_input_total_events_count', 'keyboard_total_keys_pressed_count',
-                'application_as_background_count', 'application_as_foreground_count',
-                'device_orientation_count', 'scale_total_events_count',
-                'gyroscope_total_events_count', 'accelerometer_total_events_count')},
+            'payload_length': collection.get('payload_length') if collection else None,
             'scenarios': result['scenarios'],
         }
 
@@ -186,8 +147,6 @@ def main():
     parser.add_argument('--ios-device-udid')
     parser.add_argument('--host-ip', help='Mac address reachable from the iPhone')
     parser.add_argument('--url', help='HTTPS URL of this same Demo, when testing iPhone Safari')
-    parser.add_argument('--repair-online-assets', action='store_true',
-                        help='Repair the verified online Demo\'s missing /dist assets in Safari session only')
     parser.add_argument('--sensor-mode', choices=('real', 'simulated'),
                         help='Real sensor readings or simulated motion events. Defaults to real on mobile.')
     parser.add_argument('--output', type=Path, required=True)
@@ -212,8 +171,7 @@ def main():
         for index in range(args.runs):
             for baseline in (True, False):
                 result = run_once(url, baseline, args.chromedriver, args.browser,
-                                  args.device_serial, args.ios_device_udid, sensor_mode,
-                                  root, args.repair_online_assets)
+                                  args.device_serial, args.ios_device_udid, sensor_mode)
                 results.append(result)
                 args.output.parent.mkdir(parents=True, exist_ok=True)
                 args.output.write_text(json.dumps(results, ensure_ascii=False, indent=2) + '\n')

@@ -5,14 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TrustDecision Behavior Test Demo</title>
 <link rel="stylesheet" href="./style.css">
-<script src="./tdbehavior.min.js" defer></script>
-<script src="./demo-decrypt.js" defer></script>
+<script>
+// Keep the SDK entirely out of the baseline page, including its download and initialization.
+const comparisonMode = new URLSearchParams(location.search);
+if (comparisonMode.get('sdk') !== 'off' && comparisonMode.get('baseline') !== '1') {
+  document.write('<script src="./tdbehavior.min.js"><\/script>');
+}
+</script>
 <script src="./DemoConfig.js" defer></script>
 <script src="./performance.js" defer></script>
 <script src="./app.js" defer></script>
 </head>
 <body>
 <main id="app">
+  <div class="sdk-control"><button id="sdk-toggle" type="button" class="outline" aria-pressed="false">SDK: Loading…</button><span id="sdk-integration-status" role="status"></span></div>
   <section id="login">
     <header class="brand"><strong>TrustDecision</strong><small>BEHAVIOR RISK INTELLIGENCE</small></header>
     <form class="card stack" data-auth="login">
@@ -85,7 +91,7 @@
       <button id="motion-permission" type="button" class="outline">Request motion sensor access</button>
       <p id="motion-permission-status" role="status">Sensor permission has not been checked.</p>
       <progress id="perf-progress" max="16" value="0"></progress><p id="perf-count">0 / 16 scenarios</p>
-      <p id="perf-coverage">Run the suite to see the collected count for each event category.</p>
+      <p id="perf-coverage">Run the suite to see the collection status.</p>
       <div class="metrics"><div>Main-thread stalls<b id="cpu">—</b></div><div>JS heap change<b id="memory">—</b></div><div>Slow frames<b id="frames">—</b></div><div>Collect time<b id="collect-time">—</b></div></div>
     </article>
     <article class="card stack"><h2>Interaction workspace</h2>
@@ -94,7 +100,7 @@
       <button id="surface" class="outline">Touch &amp; Pinch Test Surface</button>
       <h3>Scrollable Activity Feed</h3><div id="feed" tabindex="0"></div>
     </article>
-    <article class="card stack"><h2>Collection coverage</h2><p>Touch · Click · Scroll · Text input · Keydown · Mouse · Application · Orientation · Scale · Gyroscope · Accelerometer</p>
+    <article class="card stack"><h2>Tested event categories</h2><p>Touch · Click · Scroll · Text input · Keydown · Mouse · Application · Orientation · Scale · Gyroscope · Accelerometer</p>
       <button id="run">Run Full Performance Test</button><button id="details" class="outline" disabled>View Detailed Results</button>
       <button id="download" class="outline" disabled>Download Detailed Results</button>
     </article>

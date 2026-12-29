@@ -10,8 +10,9 @@ const riskUrl = config.partner && partnerKey && /^[a-z0-9-]+$/i.test(config.coun
     })}`
     : '';
 const sdk = window.TDBehavior;
-const configured = Boolean(sdk && config.partner && config.appKey && config.country);
-const baseline = !configured || new URLSearchParams(location.search).get('baseline') === '1';
+const sdkIntegrated = Boolean(sdk);
+const configured = Boolean(sdkIntegrated && config.partner && config.appKey && config.country);
+const baseline = !configured;
 const modal = byId('modal');
 let videoUrl;
 let orderTimer;
@@ -125,6 +126,7 @@ function showResult(title, result) {
 }
 
 async function collectRisk(title) {
+    if (!sdkIntegrated) return showDialog('Behavior collection', 'Click the button in the top-right corner to integrate the behavior collection SDK.');
     if (!configured) return showDialog('Behavior collection', 'Set PARTNER, APP_KEY and COUNTRY in DemoConfig.js.');
     if (!riskUrl) return showDialog('Behavior collection', 'Set PARTNER_KEY and a valid COUNTRY in DemoConfig.js.');
     const progress = showDialog('Checking risk…', 'Collecting behavior and querying risk.', { busy: true });
@@ -203,7 +205,7 @@ function route() {
     const next = ['login', 'register', 'ticket', 'face', 'performance'].includes(id) ? id : 'login';
     clearInterval(orderTimer);
     if (next !== 'face') stopPreview();
-    for (const section of byId('app').children) section.hidden = section.id !== next;
+    for (const section of byId('app').querySelectorAll(':scope > section')) section.hidden = section.id !== next;
     if (next === 'ticket') startCountdown();
     window.scrollTo(0, 0);
 }
@@ -383,6 +385,16 @@ for (let index = 1; index <= 30; index++) {
     byId('feed').append(row);
 }
 byId('details').onclick = () => showResult('Performance Test Result', performanceResult);
+byId('sdk-toggle').textContent = sdkIntegrated ? 'SDK: On' : 'SDK: Off';
+byId('sdk-toggle').setAttribute('aria-pressed', String(sdkIntegrated));
+byId('sdk-toggle').title = sdkIntegrated ? `tdbehavior.min.js ${sdk.sdkVersion()} · click to disable` : 'tdbehavior.min.js is not loaded · click to enable';
+byId('sdk-integration-status').textContent = sdkIntegrated ? `v${sdk.sdkVersion()}` : 'Not loaded';
+byId('sdk-toggle').onclick = () => {
+    const next = new URL(location.href);
+    next.searchParams.delete('baseline');
+    next.searchParams.set('sdk', sdkIntegrated ? 'off' : 'on');
+    location.href = next.href;
+};
 byId('download').onclick = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(performanceResult, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a');
@@ -448,7 +460,7 @@ byId('run').onclick = async () => {
     byId('download').disabled = true;
     runningTest = new AbortController();
     try {
-        performanceResult = await runPerformance({ sdk, partner: config.partner, byId, showDialog,
+        performanceResult = await runPerformance({ sdk, byId, showDialog,
             signal: runningTest.signal, baseline });
         byId('details').disabled = false;
         byId('download').disabled = false;
@@ -460,9 +472,10 @@ window.addEventListener('hashchange', () => { runningTest?.abort(); route(); });
 window.addEventListener('pagehide', stopPreview);
 if (configured) { sdk.initWithOptions(config); sdk.start(); }
 for (const element of document.querySelectorAll('[data-sdk-status]')) {
-    element.textContent = configured ? `TDBehavior SDK ${sdk.sdkVersion()}` : 'Set test credentials in DemoConfig.js';
+    element.textContent = !sdkIntegrated ? 'TDBehavior SDK not integrated'
+        : configured ? `TDBehavior SDK ${sdk.sdkVersion()}` : 'Set test credentials in DemoConfig.js';
 }
-byId('perf-mode').textContent = !configured ? 'Baseline · Set test credentials in DemoConfig.js to run SDK collection'
-    : baseline ? 'Baseline · SDK collection disabled during the test' : '';
+byId('perf-mode').textContent = !sdkIntegrated ? 'Baseline · SDK file not loaded'
+    : !configured ? 'SDK loaded · Set test credentials in DemoConfig.js to collect' : 'SDK integrated';
 route();
 })();

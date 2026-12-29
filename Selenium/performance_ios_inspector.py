@@ -29,30 +29,39 @@ async def restore_demo(session, baseline):
         online_html = response.read().decode()
         if online_html != local_html:
             raise RuntimeError('Online index.html differs from the local Demo; cannot compare safely')
-    if './tdbehavior.min.js' not in online_html or './demo-decrypt.js' not in online_html:
-        raise RuntimeError('Online Demo does not reference its deployed SDK assets')
+    if './tdbehavior.min.js' not in online_html:
+        raise RuntimeError('Online Demo is not the expected SDK-toggle build')
     await evaluate(session, 'window.TDBehavior?.stop?.()')
-    query = '?sensorMode=real&baseline=1' if baseline else '?sensorMode=real'
-    await evaluate(session, 'history.replaceState(null,"",' + json.dumps(URL.split('#')[0] + query + '#performance') + ')')
-    await evaluate(session, 'document.open();document.write(' + json.dumps(online_html) + ');document.close()')
+    query = '?sensorMode=real&sdk=off' if baseline else '?sensorMode=real&sdk=on'
+    target = URL.split('#')[0] + query + '#performance'
+    # A full navigation is required: document.write keeps the old SDK global
+    # alive, making an apparent baseline still contain the SDK code.
+    try:
+        await evaluate(session, 'location.replace(' + json.dumps(target) + ')')
+    except Exception:
+        pass  # The old document may detach while the navigation completes.
     for _ in range(60):
-        ready = await evaluate(session, '''Boolean(
-            window.TDBehavior?.sdkVersion?.() === '1.6.0' &&
-            typeof window.decryptPayload === 'function' &&
-            typeof document.getElementById('run')?.onclick === 'function')''')
+        try:
+            ready = await evaluate(session, '''Boolean(
+                location.href === ''' + json.dumps(target) + ''' &&
+                typeof document.getElementById('run')?.onclick === 'function' &&
+                ''' + ('!window.TDBehavior' if baseline else
+                       "window.TDBehavior?.sdkVersion?.() === '1.6.0'") + ')')
+        except Exception:
+            ready = False
         if ready:
             break
         await asyncio.sleep(.25)
     else:
-        raise RuntimeError('Online SDK, decrypt script, or performance handler did not load')
+        raise RuntimeError('Online Demo failed to reload in the selected SDK integration mode')
     state = await evaluate(session, '''JSON.stringify({
         sdk:window.TDBehavior?.sdkVersion(),
         secure:isSecureContext,
         run:typeof document.getElementById('run').onclick,
-        baseline:new URLSearchParams(location.search).get('baseline')
+        baseline:new URLSearchParams(location.search).get('sdk') === 'off'
     })''')
     parsed = json.loads(state)
-    if parsed['sdk'] != '1.6.0' or not parsed['secure'] or parsed['run'] != 'function':
+    if parsed.get('sdk') != (None if baseline else '1.6.0') or not parsed['secure'] or parsed['run'] != 'function':
         raise RuntimeError(f'Online Demo initialization failed: {parsed}')
 
 
@@ -105,11 +114,8 @@ async def run_suite(session, baseline, browser):
         raise RuntimeError('No real motion events during performance scenario')
     if not baseline:
         collection = result.get('collection') or {}
-        metrics = collection.get('metrics') or {}
-        if collection.get('code') != 0 or any(metrics.get(name, 0) <= 0 for name in (
-            'gyroscope_total_events_count', 'accelerometer_total_events_count'
-        )):
-            raise RuntimeError('SDK did not collect both real sensor metrics')
+        if collection.get('code') != 0 or collection.get('payload_length', 0) <= 0:
+            raise RuntimeError('SDK collect did not return an encrypted payload')
     return {'mode': 'baseline' if baseline else 'sdk', 'sensor_mode': 'real',
             'browser': browser,
             'session_asset_repair': False, 'asset_source': 'online',

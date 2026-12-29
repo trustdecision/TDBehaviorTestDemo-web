@@ -53,10 +53,8 @@ def deploy_android_demo(serial, device_dir):
     files = [
         (root / "TDBehaviorTestDemo-web" / name, f"demo/{name}")
         for name in ("index.html", "style.css", "app.js", "performance.js", "DemoConfig.js",
-                     "TDBehavior_TEST_SYNTHETIC_liveness_replay.mp4")
+                     "tdbehavior.min.js", "TDBehavior_TEST_SYNTHETIC_liveness_replay.mp4")
     ]
-    files += [(root / "dist" / name, f"dist/{name}")
-              for name in ("tdbehavior.js", "demo-decrypt.js")]
     files += [(root / "TDBehaviorTestDemo-web" / "assets" / "face" / name,
                f"demo/assets/face/{name}")
               for name in ("close.png", "ocr_tip1.png", "ocr_tip2.png", "ocr_tip3.png")]
@@ -64,8 +62,7 @@ def deploy_android_demo(serial, device_dir):
     if missing:
         raise SystemExit("缺少部署文件：" + ", ".join(missing))
     try:
-        subprocess.run([*adb, "shell", "mkdir", "-p", f"{device_dir}/demo/assets/face",
-                        f"{device_dir}/dist"], check=True, timeout=15)
+        subprocess.run([*adb, "shell", "mkdir", "-p", f"{device_dir}/demo/assets/face"], check=True, timeout=15)
         for source, relative in files:
             subprocess.run([*adb, "push", str(source), f"{device_dir}/{relative}"],
                            check=True, capture_output=True, timeout=60)
