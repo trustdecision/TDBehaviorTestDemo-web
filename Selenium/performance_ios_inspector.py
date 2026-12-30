@@ -29,7 +29,7 @@ async def restore_demo(session, baseline):
         online_html = response.read().decode()
         if online_html != local_html:
             raise RuntimeError('Online index.html differs from the local Demo; cannot compare safely')
-    if './tdbehavior.min.js' not in online_html:
+    if 'https://static.trustdecision.com/tdbh/tdbehavior.min.js' not in online_html:
         raise RuntimeError('Online Demo is not the expected SDK-toggle build')
     await evaluate(session, 'window.TDBehavior?.stop?.()')
     query = '?sensorMode=real&sdk=off' if baseline else '?sensorMode=real&sdk=on'

@@ -52,11 +52,21 @@ def run_once(url, baseline, chromedriver, browser, serial, ios_udid, sensor_mode
         secure_context = driver.execute_script('return window.isSecureContext')
         if browser == 'ios-safari' and sensor_mode == 'real' and not secure_context:
             raise RuntimeError('iPhone Safari motion sensors require a trusted HTTPS page or iPhone localhost; this URL is not a secure context')
-        wait.until(lambda browser: browser.execute_script(
-            "return document.getElementById('run') && "
-            "(new URLSearchParams(location.search).get('baseline') === '1' "
-            "? !window.TDBehavior : window.TDBehavior?.sdkVersion() === '1.6.0')"
-        ))
+        def sdk_ready(browser):
+            state = browser.execute_script("""return {
+                ready: Boolean(document.getElementById('run')?.onclick),
+                version: window.TDBehavior?.sdkVersion?.() || null,
+                status: document.getElementById('perf-mode')?.textContent || ''
+            }""")
+            if not state['ready']:
+                return False
+            if baseline:
+                return state['version'] is None
+            if state['status'].startswith('CDN SDK'):
+                raise RuntimeError(f"SDK test could not start: {state['status']}")
+            return state['version'] == '1.6.0'
+
+        wait.until(sdk_ready)
         if sensor_mode == 'real':
             if browser == 'ios-safari':
                 # SafariDriver's pointer click is a no-op on this iPhone; keyboard

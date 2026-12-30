@@ -53,7 +53,7 @@ def deploy_android_demo(serial, device_dir):
     files = [
         (root / "TDBehaviorTestDemo-web" / name, f"demo/{name}")
         for name in ("index.html", "style.css", "app.js", "performance.js", "DemoConfig.js",
-                     "tdbehavior.min.js", "TDBehavior_TEST_SYNTHETIC_liveness_replay.mp4")
+                     "TDBehavior_TEST_SYNTHETIC_liveness_replay.mp4")
     ]
     files += [(root / "TDBehaviorTestDemo-web" / "assets" / "face" / name,
                f"demo/assets/face/{name}")

@@ -9,7 +9,7 @@
 // Keep the SDK entirely out of the baseline page, including its download and initialization.
 const comparisonMode = new URLSearchParams(location.search);
 if (comparisonMode.get('sdk') !== 'off' && comparisonMode.get('baseline') !== '1') {
-  document.write('<script src="./tdbehavior.min.js"><\/script>');
+  document.write('<script src="https://static.trustdecision.com/tdbh/tdbehavior.min.js"><\/script>');
 }
 </script>
 <script src="./DemoConfig.js" defer></script>

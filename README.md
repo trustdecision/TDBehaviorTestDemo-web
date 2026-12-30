@@ -26,7 +26,7 @@ TDBehaviorTestDemo-web/Selenium/.venv/bin/python \
   --output doc/TDBehavior-Web-Android-Chrome-性能测试原始数据.json
 ```
 
-`index.html#performance` 的 **Behavior SDK integration** 按钮可切换“集成 / 未集成 SDK”，切换时会重新加载页面。集成时加载同目录 `tdbehavior.min.js`；未集成时不请求该文件，也不初始化 SDK。两种状态运行相同的 16 个场景，以比较页面性能。测试场景覆盖 `touch`、`click`、`scroll`、`textInput`、`keydown`、`mouse`、`application`、`orientation`、`scale`、`gyroscope`、`accelerometer`。Demo 不再加载解密脚本；详细结果展示 `collect` 返回码与加密 payload 长度，不显示解密后的各类采集计数。桌面 Chrome 的触摸、传感器、方向和前后台变化由测试页模拟；真机硬件采集需另测。
+`index.html` 右上角的 SDK 按钮可切换“集成 / 未集成 SDK”，切换时会重新加载页面。集成时加载 `https://static.trustdecision.com/tdbh/tdbehavior.min.js`，并要求实际版本为 `1.6.0`；未集成时不请求该文件，也不初始化 SDK。两种状态运行相同的 16 个场景，以比较页面性能。测试场景覆盖 `touch`、`click`、`scroll`、`textInput`、`keydown`、`mouse`、`application`、`orientation`、`scale`、`gyroscope`、`accelerometer`。Demo 不再加载解密脚本；详细结果展示 `collect` 返回码与加密 payload 长度，不显示解密后的各类采集计数。桌面 Chrome 的触摸、传感器、方向和前后台变化由测试页模拟；真机硬件采集需另测。
 
 从父工程根目录复跑本机 Chrome 对照测试：
 

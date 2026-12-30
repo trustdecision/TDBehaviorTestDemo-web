@@ -10,8 +10,13 @@ const riskUrl = config.partner && partnerKey && /^[a-z0-9-]+$/i.test(config.coun
     })}`
     : '';
 const sdk = window.TDBehavior;
+const sdkRequested = new URLSearchParams(location.search).get('sdk') !== 'off'
+    && new URLSearchParams(location.search).get('baseline') !== '1';
 const sdkIntegrated = Boolean(sdk);
-const configured = Boolean(sdkIntegrated && config.partner && config.appKey && config.country);
+const sdkLoadFailed = sdkRequested && !sdkIntegrated;
+const sdkVersion = typeof sdk?.sdkVersion === 'function' ? sdk.sdkVersion() : null;
+const sdkVersionMismatch = sdkIntegrated && sdkVersion !== '1.6.0';
+const configured = Boolean(sdkIntegrated && !sdkVersionMismatch && config.partner && config.appKey && config.country);
 const baseline = !configured;
 const modal = byId('modal');
 let videoUrl;
@@ -126,6 +131,8 @@ function showResult(title, result) {
 }
 
 async function collectRisk(title) {
+    if (sdkLoadFailed) return showDialog('Behavior collection', 'Failed to load the behavior collection SDK from the CDN. Please check the network and CDN cache.');
+    if (sdkVersionMismatch) return showDialog('Behavior collection', `CDN SDK version is ${sdkVersion || 'unknown'}; expected 1.6.0. Please check the CDN cache.`);
     if (!sdkIntegrated) return showDialog('Behavior collection', 'Click the button in the top-right corner to integrate the behavior collection SDK.');
     if (!configured) return showDialog('Behavior collection', 'Set PARTNER, APP_KEY and COUNTRY in DemoConfig.js.');
     if (!riskUrl) return showDialog('Behavior collection', 'Set PARTNER_KEY and a valid COUNTRY in DemoConfig.js.');
@@ -385,10 +392,10 @@ for (let index = 1; index <= 30; index++) {
     byId('feed').append(row);
 }
 byId('details').onclick = () => showResult('Performance Test Result', performanceResult);
-byId('sdk-toggle').textContent = sdkIntegrated ? 'SDK: On' : 'SDK: Off';
+byId('sdk-toggle').textContent = sdkLoadFailed ? 'SDK: Load failed' : sdkIntegrated ? 'SDK: On' : 'SDK: Off';
 byId('sdk-toggle').setAttribute('aria-pressed', String(sdkIntegrated));
-byId('sdk-toggle').title = sdkIntegrated ? `tdbehavior.min.js ${sdk.sdkVersion()} · click to disable` : 'tdbehavior.min.js is not loaded · click to enable';
-byId('sdk-integration-status').textContent = sdkIntegrated ? `v${sdk.sdkVersion()}` : 'Not loaded';
+byId('sdk-toggle').title = sdkIntegrated ? `CDN tdbehavior.min.js ${sdkVersion || 'unknown'} · click to disable` : 'CDN tdbehavior.min.js is not loaded · click to enable';
+byId('sdk-integration-status').textContent = sdkLoadFailed ? 'CDN unavailable' : sdkIntegrated ? `v${sdkVersion || 'unknown'}` : 'Not loaded';
 byId('sdk-toggle').onclick = () => {
     const next = new URL(location.href);
     next.searchParams.delete('baseline');
@@ -454,6 +461,14 @@ byId('motion-permission').onclick = async () => {
     }
 };
 byId('run').onclick = async () => {
+    if (sdkLoadFailed) {
+        byId('perf-status').textContent = 'Failed to load the behavior collection SDK from the CDN. Test stopped.';
+        return;
+    }
+    if (sdkVersionMismatch) {
+        byId('perf-status').textContent = `CDN SDK version is ${sdkVersion || 'unknown'}; expected 1.6.0. Test stopped.`;
+        return;
+    }
     const button = byId('run');
     button.disabled = true;
     byId('details').disabled = true;
@@ -472,10 +487,14 @@ window.addEventListener('hashchange', () => { runningTest?.abort(); route(); });
 window.addEventListener('pagehide', stopPreview);
 if (configured) { sdk.initWithOptions(config); sdk.start(); }
 for (const element of document.querySelectorAll('[data-sdk-status]')) {
-    element.textContent = !sdkIntegrated ? 'TDBehavior SDK not integrated'
-        : configured ? `TDBehavior SDK ${sdk.sdkVersion()}` : 'Set test credentials in DemoConfig.js';
+    element.textContent = sdkLoadFailed ? 'Failed to load the behavior collection SDK from the CDN'
+        : sdkVersionMismatch ? `CDN SDK version ${sdkVersion || 'unknown'}; expected 1.6.0`
+        : !sdkIntegrated ? 'TDBehavior SDK not integrated'
+        : configured ? `TDBehavior SDK ${sdkVersion}` : 'Set test credentials in DemoConfig.js';
 }
-byId('perf-mode').textContent = !sdkIntegrated ? 'Baseline · SDK file not loaded'
+byId('perf-mode').textContent = sdkLoadFailed ? 'CDN SDK failed to load'
+    : sdkVersionMismatch ? `CDN SDK version ${sdkVersion || 'unknown'}; expected 1.6.0`
+    : !sdkIntegrated ? 'Baseline · SDK file not loaded'
     : !configured ? 'SDK loaded · Set test credentials in DemoConfig.js to collect' : 'SDK integrated';
 route();
 })();
